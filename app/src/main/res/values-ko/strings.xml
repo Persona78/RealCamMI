@@ -519,6 +519,8 @@
     <string name="preference_background_photo_saving_summary">더 빠른 작동을 위해 백그라운드 스레드에서 사진을 저장합니다.</string>
     <string name="preference_best_shot">베스트 샷</string>
     <string name="preference_best_shot_summary">셔터를 누를 때마다 3프레임을 촬영하여 가장 선명한 사진을 남깁니다. 움직이는 피사체나 저조도에서 유용합니다. 촬영 시간이 약간 늘어납니다. 아직 실제 하드웨어에서 검증되지 않았습니다.</string>
+    <string name="preference_object_tracking">객체 추적 초점</string>
+    <string name="preference_object_tracking_summary">탭한 대상이 움직여도 초점과 측광을 따라가게 합니다. 후면 카메라만 지원. 실제 기기에서는 아직 검증되지 않았습니다.</string>
     <string name="preference_burst_interval_0_5s">0.5초</string>
     <string name="preference_calibrate_level">수평 각도 보정</string>
     <string name="preference_calibrate_level_calibrate">보정</string>
@@ -722,6 +724,8 @@
     <string name="preference_opencv_sharpen_summary">언샤프 마스크를 사용하여 촬영 후 사진을 선명하게 만듭니다. 색상 번짐 없이 디테일을 강화합니다.</string>
     <string name="preference_panorama_crop">파노라마 자동 자르기</string>
     <string name="preference_panorama_crop_summary">파노라마 사진의 물결 모양 가장자리를 잘라냅니다.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">파노라마를 띠 모양 대신 360° 전체 구면으로 촬영합니다. 수평으로 시작해 마커를 따라 주변, 위, 아래로 이동하세요. 휴대폰은 세로로 잡으세요. 실험적 기능입니다.</string>
     <string name="preference_panorama_save">파노라마 원본 이미지</string>
     <string name="preference_panorama_save_all">원본 이미지 저장</string>
     <string name="preference_panorama_save_all_plus_debug">원본 이미지 및 디버그 XML 저장</string>

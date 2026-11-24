@@ -508,6 +508,8 @@
     <string name="preference_background_photo_saving_summary">Daha sürətli iş üçün şəkilləri arxa plan axınında saxlayır.</string>
     <string name="preference_best_shot">Ən Yaxşı Çəkim</string>
     <string name="preference_best_shot_summary">Hər çəkiliş düyməsinə basdıqda 3 kadr çəkir və ən kəskinini saxlayır. Hərəkət edən obyektlər və ya zəif işıq üçün faydalıdır. Çəkim vaxtını bir qədər artırır. Hələ real avadanlıqda təsdiqlənməyib.</string>
+    <string name="preference_object_tracking">Obyekt izləməli fokus</string>
+    <string name="preference_object_tracking_summary">Toxunduğunuz obyekt hərəkət edərkən fokusu onun üzərində saxlayır. Yalnız arxa kamera. Hələ real cihazda yoxlanılmayıb.</string>
     <string name="preference_burst_interval_0_5s">0,5s</string>
     <string name="preference_calibrate_level">Səviyyə bucağını kalibrlə</string>
     <string name="preference_calibrate_level_calibrate">Kalibrlə</string>
@@ -711,6 +713,8 @@
     <string name="preference_opencv_sharpen_summary">Unsharp Mask-dan istifadə edərək çəkilişdən sonra şəkilləri kəskinləşdirir. Rəng haşiyəsi olmadan detalı yaxşılaşdırır.</string>
     <string name="preference_panorama_crop">Panorama avtomatik kəsimi</string>
     <string name="preference_panorama_crop_summary">Panoramik şəkillərin dalğalı kənarlarını kəsir.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Panorama zolaq əvəzinə tam 360° kürəni çəkir: düz başlayın və işarəni ətrafda, yuxarı və aşağı izləyin. Telefonu şaquli tutun. Eksperimental.</string>
     <string name="preference_panorama_save">Panorama orijinal şəkilləri</string>
     <string name="preference_panorama_save_all">Orijinal şəkilləri saxla</string>
     <string name="preference_panorama_save_all_plus_debug">Orijinal şəkilləri və sazlama XML-ni saxla</string>

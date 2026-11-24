@@ -139,6 +139,10 @@ public class PreferenceKeys {
 
     public static final String PanoramaSaveExpoPreferenceKey = "preference_panorama_save";
 
+    // [REALCAMMI FORK 2026-10-11] Panorama mode captures a full Photo Sphere (360 x 180 degrees) instead
+    // of a horizontal strip. Read when a panorama starts - see MyApplicationInterface.startPanorama().
+    public static final String PanoramaSpherePreferenceKey = "preference_panorama_sphere";
+
     public static final String ExpoBracketingNImagesPreferenceKey = "preference_expo_bracketing_n_images";
 
     public static final String ExpoBracketingStopsPreferenceKey = "preference_expo_bracketing_stops";
@@ -228,6 +232,11 @@ public class PreferenceKeys {
     // verify carefully (photo count, timing, memory) before trusting it, and this preference is
     // the way to fully disable it if anything looks wrong.
     public static final String BestShotPreferenceKey = "preference_best_shot";
+
+    // [REALCAMMI FORK 2026-10-08] "Object tracking focus": after a tap-to-focus, keeps the focus and
+    // metering area on the tapped object as it (or the camera) moves - see ObjectTracker.java and
+    // Preview.touchEvent(). Off by default. Back camera, normal (non-extension) photo/video session only.
+    public static final String ObjectTrackingPreferenceKey = "preference_object_tracking";
     public static final int BestShotNImages = 3;
 
     public static final String LocationPreferenceKey = "preference_location";

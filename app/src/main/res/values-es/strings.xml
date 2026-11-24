@@ -711,6 +711,8 @@
     <string name="preference_auto_night_mode_summary">Independiente del HDR Automático, la Corrección de Exposición y la Detección de Escena. En modo Estándar, cambia a modo Noche con poca luz (flash/enfoque manual no disponibles, captura más lenta). Requiere compatibilidad del dispositivo.</string>
     <string name="preference_best_shot">Mejor Foto</string>
     <string name="preference_best_shot_summary">Toma 3 fotogramas por disparo y conserva el más nítido. Útil para sujetos en movimiento o poca luz. Añade algo de tiempo de captura. Aún no validado en hardware real.</string>
+    <string name="preference_object_tracking">Enfoque con seguimiento de objeto</string>
+    <string name="preference_object_tracking_summary">Mantiene el enfoque en el objeto tocado mientras se mueve. Solo cámara trasera. Aún no validado en hardware real.</string>
     <string name="preference_burst_interval_0_5s">0,5s</string>
     <string name="preference_camera2_dummy_capture_hack">Activar corrección de captura ficticia HDR/expo</string>
     <string name="preference_camera2_dummy_capture_hack_summary">Prueba esto si las fotos HDR/expo salen con la misma exposición. Solo relevante con la ráfaga rápida HDR/expo también activada.</string>
@@ -872,6 +874,8 @@
     <string name="preference_opencv_sharpen_summary">Aumenta la nitidez de las fotos tras la captura usando Unsharp Mask. Realza el detalle sin franjas de color.</string>
     <string name="preference_panorama_crop">Recorte automático del panorama</string>
     <string name="preference_panorama_crop_summary">Recorta los bordes ondulados de las fotos panorámicas.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">El panorama captura la esfera completa de 360° en lugar de una franja: empieza nivelado y sigue el marcador alrededor, hacia arriba y hacia abajo. Sujeta el móvil en vertical. Experimental.</string>
     <string name="preference_panorama_save">Imágenes originales del panorama</string>
     <string name="preference_panorama_save_all">Guardar imágenes originales</string>
     <string name="preference_panorama_save_all_plus_debug">Guardar imágenes originales y XML de depuración</string>

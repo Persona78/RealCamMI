@@ -24,6 +24,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
@@ -49,6 +50,9 @@ import net.sourceforge.opencamera.realcammi.preview.Preview;
 import net.sourceforge.opencamera.realcammi.preview.VideoProfile;
 import net.sourceforge.opencamera.realcammi.ui.DrawPreview;
 
+import androidx.exifinterface.media.ExifInterface;
+
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileWriter;
@@ -104,13 +108,52 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     // depend on) so Best Shot's internal frame-counting can never interfere with that. Reset in
     // onCaptureStarted(), same as n_capture_images.
     private int best_shot_frame_count = 0;
-    private byte [] best_shot_bytes = null;
-    private float best_shot_sharpness = -1.0f;
+    // [REALCAMMI FORK 2026-10-08] Best Shot now keeps ALL candidate frames of the burst (instead of
+    // only the sharpest so far) until the burst is complete AND the asynchronous face scoring
+    // (BestShotFaceScorer: eyes open / smile) of every frame has finished, then picks the winner
+    // from sharpness x face quality - see pickBestShotCandidate(). Everything below is only ever
+    // touched on the main thread (onPictureTaken(), ML Kit's Task callbacks and the timeout
+    // Handler all run there), so no locking is needed.
+    private static class BestShotCandidate {
+        final byte [] bytes;
+        final float sharpness;
+        float face_score = BestShotFaceScorer.NO_SCORE;
+        BestShotCandidate(byte [] bytes, float sharpness) {
+            this.bytes = bytes;
+            this.sharpness = sharpness;
+        }
+    }
+    private final List<BestShotCandidate> best_shot_candidates = new ArrayList<>();
+    private int best_shot_pending_faces = 0; // frames whose face scoring hasn't returned yet
+    private boolean best_shot_burst_complete = false; // last frame of the burst has arrived
+    private int best_shot_session = 0; // bumped on every reset, so stale callbacks/timeouts are ignored
+    private Date best_shot_date = null;
+    private Location best_shot_location = null;
+    private BestShotFaceScorer best_shot_face_scorer = null;
+    private boolean best_shot_faces_broken = false; // face scorer failed to initialise: sharpness only
+    private final Handler best_shot_handler = new Handler(Looper.getMainLooper());
+    // How much the face score can reduce a frame's sharpness score: total = sharpness_norm *
+    // (1 - W + W * face_score). With W=0.6 a frame with a blinking face (face_score ~0.1) keeps
+    // ~46% of its score, a frame with open eyes and a smile (~0.9) keeps ~94% - so a clearly
+    // sharper frame can still win over a slightly sharper blink. Initial estimate, not yet tuned.
+    private static final float BEST_SHOT_FACE_WEIGHT = 0.6f;
+    // Safety net: never wait longer than this for face scoring before saving the best frame found.
+    private static final long BEST_SHOT_FACE_TIMEOUT_MS = 2500;
     private int n_capture_images_raw = 0; // how many calls to onRawPictureTaken() since the last call to onCaptureStarted()
     private int n_panorama_pics = 0;
     public final static int max_panorama_pics_c = 10; // if we increase this, review against memory requirements under MainActivity.supportsPanorama()
     private boolean panorama_pic_accepted; // whether the last panorama picture was accepted, or else needs to be retaken
     private boolean panorama_dir_left_to_right = true; // direction of panorama (set after we've captured two images)
+    // [REALCAMMI FORK 2026-10-11] Photo Sphere (360 x 180 degree panorama): the shots are planned by
+    // SphereTargets and stitched by SphereStitcher. It reuses the panorama flow below (gyro targets,
+    // markers, image batch); only the target sequence, the tolerances and the processing differ.
+    private boolean panorama_sphere; // whether the panorama being recorded is a Photo Sphere
+    private List<float []> panorama_sphere_targets; // the points to shoot (the first is the starting direction)
+    // Like Google's Photo Sphere, ALL the points still to be shot are shown at once and can be shot in any order:
+    private boolean [] sphere_captured; // which of panorama_sphere_targets have been photographed
+    private int [] sphere_target_map; // position in the gyro sensor's target list -> index in panorama_sphere_targets
+    private int sphere_pending = -1; // the point being photographed right now (-1: none, or the very first photo)
+    private final static int max_sphere_pics_c = 80; // safety cap on the number of shots (the plan has ~45 for a typical camera)
 
     private File last_video_file = null;
     private Uri last_video_file_uri = null;
@@ -253,6 +296,12 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         }
         if( imageSaver != null ) {
             imageSaver.onDestroy();
+        }
+        // [REALCAMMI FORK 2026-10-08] release the Best Shot face detector
+        best_shot_handler.removeCallbacksAndMessages(null);
+        if( best_shot_face_scorer != null ) {
+            best_shot_face_scorer.close();
+            best_shot_face_scorer = null;
         }
     }
 
@@ -543,9 +592,28 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     }
 
     public static CameraController.Size choosePanoramaResolution(List<CameraController.Size> sizes) {
+        return choosePanoramaResolution(sizes, 2080);
+    }
+
+    /** [REALCAMMI FORK 2026-10-19] How wide the photos of a Photo Sphere can be, in pixels. The strip panorama keeps all its
+     *  photos decoded in memory, hence its small 2080; the Photo Sphere stitcher only needs the JPEG data of every photo (the
+     *  photos are decoded one at a time and, for a small partial sphere, at their full resolution), which is a few MB each
+     *  (~45 photos): 4000 would be too much for the heap, so this depends on how much memory the app can use. Detail is what
+     *  most limits the quality of the result.
+     */
+    static int getPhotoSphereMaxPhotoWidth() {
+        long max_memory = Runtime.getRuntime().maxMemory();
+        if( max_memory >= 450L * 1024 * 1024 )
+            return 3264; // ~8 MP
+        if( max_memory >= 300L * 1024 * 1024 )
+            return 2592; // ~5 MP
+        return 2080;
+    }
+
+    /** @param max_width_c Largest width to use (see getPhotoSphereMaxPhotoWidth()). */
+    public static CameraController.Size choosePanoramaResolution(List<CameraController.Size> sizes, int max_width_c) {
         // if we allow panorama with higher resolutions, review against memory requirements under MainActivity.supportsPanorama()
         // also may need to update the downscaling in the testing code
-        final int max_width_c = 2080;
         boolean found = false;
         CameraController.Size best_size = null;
         // find largest width <= max_width_c with aspect ratio 4:3
@@ -589,7 +657,9 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     public Pair<Integer, Integer> getCameraResolutionPref(CameraResolutionConstraints constraints) {
         PhotoMode photo_mode = getPhotoMode();
         if( photo_mode == PhotoMode.Panorama ) {
-            CameraController.Size best_size = choosePanoramaResolution(main_activity.getPreview().getSupportedPictureSizes(false));
+            // [REALCAMMI FORK 2026-10-19] a Photo Sphere can use bigger photos (see getPhotoSphereMaxPhotoWidth())
+            int max_photo_width = sharedPreferences.getBoolean(PreferenceKeys.PanoramaSpherePreferenceKey, false) ? getPhotoSphereMaxPhotoWidth() : 2080;
+            CameraController.Size best_size = choosePanoramaResolution(main_activity.getPreview().getSupportedPictureSizes(false), max_photo_width);
             return new Pair<>(best_size.width, best_size.height);
         }
 
@@ -664,7 +734,11 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     private int getSaveImageQualityPref() {
         if( MyDebug.LOG )
             Log.d(TAG, "getSaveImageQualityPref");
-        String image_quality_s = sharedPreferences.getString(PreferenceKeys.QualityPreferenceKey, "100");
+        // [REALCAMMI FORK 2026-11] The default is 90 again (this fork had raised it to 100): to see how photos - and the
+        // Photo Sphere, whose big file is slow to open in Google Photos' 360 view - look and weigh at 90. The "Image quality"
+        // slider (Settings -> Photo) still goes up to 100; this default only applies while the setting has never been stored,
+        // and must match the defaultValue of preference_quality in preferences_sub_photo.xml.
+        String image_quality_s = sharedPreferences.getString(PreferenceKeys.QualityPreferenceKey, "90");
         int image_quality;
         try {
             image_quality = Integer.parseInt(image_quality_s);
@@ -672,7 +746,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         catch(NumberFormatException exception) {
             if( MyDebug.LOG )
                 Log.e(TAG, "image_quality_s invalid format: " + image_quality_s);
-            image_quality = 100;
+            image_quality = 90;
         }
         if( isRawOnly() ) {
             // if raw only mode, we can set a lower quality for the JPEG, as it isn't going to be saved - only used for
@@ -1532,6 +1606,12 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         return sharedPreferences.getBoolean(PreferenceKeys.AutoNightModePreferenceKey, false);
     }
 
+    // [REALCAMMI FORK 2026-10-08] Object tracking focus: after a tap-to-focus, keep the focus/metering
+    // area on the tapped object. See ObjectTracker.java and Preview.touchEvent().
+    public boolean getObjectTrackingPref() {
+        return sharedPreferences.getBoolean(PreferenceKeys.ObjectTrackingPreferenceKey, false);
+    }
+
     // [REALCAMMI FORK] Governs whether the analysis reader feeds SceneDetector for the
     // LOW_LIGHT/INDOOR categories (NR strength / sharpen amount adjustments in PostProcessing).
     // Independent of Auto HDR (EXTREME_BACKLIT), Auto Exposure Correction (OVEREXPOSED), or Auto
@@ -2294,6 +2374,29 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         panorama_pic_accepted = false;
         panorama_dir_left_to_right = true;
 
+        // [REALCAMMI FORK 2026-10-11] Photo Sphere instead of a strip? The shots are planned in the gyro frame (the
+        // device when recording starts). Its x axis always spans the SHORT side of the camera's field of view and its
+        // y axis the long side, whether the phone is held upright or sideways - how the photos are oriented is
+        // worked out later, when stitching (see ImageSaver.createPhotoSphere()).
+        panorama_sphere = false;
+        panorama_sphere_targets = null;
+        if( sharedPreferences.getBoolean(PreferenceKeys.PanoramaSpherePreferenceKey, false) ) {
+            float fov_x = main_activity.getPreview().getViewAngleY(false); // along the device's x axis
+            float fov_y = main_activity.getPreview().getViewAngleX(false); // along the device's y axis
+            if( fov_x > 5.0f && fov_x < 170.0f && fov_y > 5.0f && fov_y < 170.0f ) {
+                List<float []> targets = SphereTargets.plan(fov_x, fov_y, SphereTargets.DEFAULT_STEP_FRACTION);
+                if( targets.size() <= max_sphere_pics_c ) {
+                    panorama_sphere = true;
+                    panorama_sphere_targets = targets;
+                    sphere_captured = new boolean[targets.size()];
+                    sphere_target_map = null;
+                    sphere_pending = -1;
+                }
+            }
+            if( MyDebug.LOG )
+                Log.d(TAG, "panorama_sphere: " + panorama_sphere + (panorama_sphere ? ", targets: " + panorama_sphere_targets.size() : ""));
+        }
+
         main_activity.getMainUI().setTakePhotoIcon();
         View cancelPanoramaButton = main_activity.findViewById(R.id.cancel_panorama);
         cancelPanoramaButton.setVisibility(View.VISIBLE);
@@ -2308,6 +2411,17 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             Log.d(TAG, "finishPanorama");
 
         imageSaver.getImageBatchRequest().panorama_dir_left_to_right = this.panorama_dir_left_to_right;
+        {
+            // [REALCAMMI FORK 2026-10-11] Photo Sphere: tell the processor, and where "up" was when
+            // recording started (to keep the horizon level even if the phone was tilted then)
+            ImageSaver.Request batch_request = imageSaver.getImageBatchRequest();
+            batch_request.panorama_sphere = this.panorama_sphere;
+            if( this.panorama_sphere ) {
+                float [] up = new float[3];
+                if( gyroSensor.getInitUpVector(up) )
+                    batch_request.panorama_up_vector = up;
+            }
+        }
 
         stopPanorama(false);
 
@@ -2329,6 +2443,11 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         }
         gyroSensor.stopRecording();
         clearPanoramaPoint();
+        panorama_sphere = false; // [REALCAMMI FORK 2026-10-11] (finishPanorama() has already passed it on)
+        panorama_sphere_targets = null;
+        sphere_captured = null;
+        sphere_target_map = null;
+        sphere_pending = -1;
         if( is_cancelled ) {
             imageSaver.flushImageBatch();
         }
@@ -2341,6 +2460,18 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     private void setNextPanoramaPoint(boolean repeat) {
         if( MyDebug.LOG )
             Log.d(TAG, "setNextPanoramaPoint");
+        if( panorama_sphere ) {
+            // [REALCAMMI FORK 2026-10-11] Photo Sphere: mark the point that was just photographed as done, then show
+            // every point that is still to be shot. The very first photo is taken wherever the user starts, which is
+            // point 0 (the starting direction); later ones at the point that was reached (sphere_pending).
+            if( !repeat ) {
+                n_panorama_pics++;
+                sphere_captured[ sphere_pending >= 0 ? sphere_pending : 0 ] = true;
+            }
+            sphere_pending = -1;
+            setSphereTargets();
+            return;
+        }
         float camera_angle_y = main_activity.getPreview().getViewAngleY(false);
         if( !repeat )
             n_panorama_pics++;
@@ -2422,11 +2553,69 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         drawPreview.setGyroDirectionMarker(x, y, z);
     }
 
+    /** [REALCAMMI FORK 2026-10-11] Photo Sphere: makes every point that hasn't been photographed yet a target of the
+     *  gyro sensor and a marker on screen. Reaching ANY of them takes a photo (so the user can go left, right, up, down
+     *  or diagonally, in any order, like in Google's Photo Sphere), after which that point disappears. When none is
+     *  left, the sphere is finished. DrawPreview only draws the markers near the direction the camera is pointing.
+     */
+    private void setSphereTargets() {
+        List<float []> remaining = new ArrayList<>();
+        sphere_target_map = new int[panorama_sphere_targets.size()];
+        for(int i=0;i<panorama_sphere_targets.size();i++) {
+            if( !sphere_captured[i] ) {
+                sphere_target_map[remaining.size()] = i;
+                remaining.add(panorama_sphere_targets.get(i));
+            }
+        }
+        if( MyDebug.LOG )
+            Log.d(TAG, "setSphereTargets: " + remaining.size() + " points left of " + panorama_sphere_targets.size());
+        if( remaining.isEmpty() ) {
+            finishPanorama();
+            return;
+        }
+        // The stitcher refines the placement from the photos' overlaps, so aiming can be a little looser than for the
+        // strip. Unlike the strip, the roll of the phone doesn't matter (each photo's gyro rotation includes it, and
+        // when turning towards a point up or down the roll changes on its own), so the upright check is disabled (pi).
+        // Being "too far" from a point is meaningless when there are dozens of them, so that is disabled too (pi).
+        final float target_angle = 2.5f * 0.01745329252f;
+        final float upright_angle_tol = (float)Math.PI;
+        final float too_far_angle = (float)Math.PI;
+        float [] first = remaining.get(0);
+        gyroSensor.setTarget(first[0], first[1], first[2], target_angle, upright_angle_tol, too_far_angle, new GyroSensor.TargetCallback() {
+            @Override
+            public void onAchieved(int indx) {
+                if( MyDebug.LOG )
+                    Log.d(TAG, "sphere TargetCallback.onAchieved: " + indx);
+                // as for the strip: avoid multiple callbacks, but keep the targets and markers while the photo is
+                // taken, so we can tell whether the device stayed on the point (panorama_pic_accepted)
+                gyroSensor.disableTargetCallback();
+                sphere_pending = sphere_target_map[indx];
+                main_activity.takePicturePressed(false, false);
+            }
+
+            @Override
+            public void onTooFar() {
+                // never called: too_far_angle is pi
+            }
+        });
+        drawPreview.setGyroDirectionMarker(first[0], first[1], first[2]);
+        for(int i=1;i<remaining.size();i++) {
+            float [] t = remaining.get(i);
+            gyroSensor.addTarget(t[0], t[1], t[2]);
+            drawPreview.addGyroDirectionMarker(t[0], t[1], t[2]);
+        }
+    }
+
     private void clearPanoramaPoint() {
         if( MyDebug.LOG )
             Log.d(TAG, "clearPanoramaPoint");
         gyroSensor.clearTarget();
         drawPreview.clearGyroDirectionMarker();
+    }
+
+    /** [REALCAMMI FORK 2026-10-11] Whether the panorama being recorded is a Photo Sphere. */
+    public boolean isPanoramaSphere() {
+        return panorama_sphere;
     }
 
     static float getPanoramaPicsPerScreen() {
@@ -3198,9 +3387,13 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         // [REALCAMMI FORK 2026-09-18] Reset the Best Shot buffer at the start of every capture
         // sequence too - see the fields' own comment for why this is separate from
         // n_capture_images above.
-        best_shot_frame_count = 0;
-        best_shot_bytes = null;
-        best_shot_sharpness = -1.0f;
+        // [REALCAMMI FORK 2026-10-08] If the previous Best Shot burst is still waiting for its face
+        // scoring when the user starts a new capture, save its best frame NOW (with whatever scores
+        // have arrived) rather than letting the reset below silently drop that photo.
+        if( best_shot_burst_complete && !best_shot_candidates.isEmpty() ) {
+            finishBestShot();
+        }
+        resetBestShotState();
         drawPreview.onCaptureStarted();
 
         if( getPhotoMode() == PhotoMode.X_Night ) {
@@ -3915,6 +4108,12 @@ public class MyApplicationInterface extends BasicApplicationInterface {
                 if( photo_mode == PhotoMode.Panorama ) {
                     imageSaver.getImageBatchRequest().camera_view_angle_x = main_activity.getPreview().getViewAngleX(false);
                     imageSaver.getImageBatchRequest().camera_view_angle_y = main_activity.getPreview().getViewAngleY(false);
+                    imageSaver.getImageBatchRequest().camera_orientation = main_activity.getPreview().getCameraController().getCameraOrientation(); // [REALCAMMI FORK 2026-10-11] for Photo Sphere
+                    if( main_activity.getPreview().hasGeoDirection() ) {
+                        // compass heading of the first photo, for the Photo Sphere's GPano PoseHeadingDegrees
+                        double heading = Math.toDegrees(main_activity.getPreview().getGeoDirection()) % 360.0;
+                        imageSaver.getImageBatchRequest().panorama_start_heading = (float) ( heading < 0.0 ? heading + 360.0 : heading );
+                    }
                 }
             }
 
@@ -4026,16 +4225,18 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         return success;
     }
 
-    /** [REALCAMMI FORK 2026-09-18] Handles one frame of a "Best Shot" burst (Standard photo mode
-     *  only - see getBestShotPref()). Buffers frames internally: decodes each to a downsampled
-     *  Bitmap purely to score sharpness (reusing HDRProcessor.computeSharpness(), the same metric
-     *  "lucky imaging" uses for burst NR - see section 6a of the README), keeps only the sharpest
-     *  frame's raw JPEG bytes, and discards the rest. Calls saveImage() exactly once, on the
-     *  final frame of the burst, using the winning bytes - so exactly one photo is ever written
-     *  to disk per shutter press, same as a normal Standard-mode shot, just chosen from a few
-     *  quick candidates instead of only the one the shutter happened to catch.
+    /** [REALCAMMI FORK 2026-09-18, extended 2026-10-08] Handles one frame of a "Best Shot" burst
+     *  (Standard photo mode only - see getBestShotPref()). Each frame is decoded to a downsampled
+     *  Bitmap purely to score it: sharpness via HDRProcessor.computeSharpness() (the same metric
+     *  "lucky imaging" uses for burst NR), and - asynchronously, via ML Kit - how good the faces
+     *  look (eyes open, smiling; see BestShotFaceScorer). The raw JPEG bytes of every frame are
+     *  kept until the burst is complete and all face scores are in (or BEST_SHOT_FACE_TIMEOUT_MS
+     *  has passed), then saveImage() is called exactly once with the winner - so exactly one photo
+     *  is ever written to disk per shutter press, same as a normal Standard-mode shot.
      *  Always returns true for a frame it has buffered without saving (nothing has gone wrong -
-     *  the burst just isn't finished yet); returns the real saveImage() result on the final frame.
+     *  the burst just isn't finished yet). On the final frame it returns the real saveImage()
+     *  result if it could save immediately; if it is still waiting for face scores it returns
+     *  true and the save happens later, from the face-scoring callback or the timeout.
      */
     private boolean handleBestShotFrame(byte [] data, Date current_date, Location location) {
         best_shot_frame_count++;
@@ -4058,48 +4259,163 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         catch(Exception e) {
             MyDebug.logStackTrace(TAG, "Best Shot: failed to decode/score frame " + best_shot_frame_count, e);
         }
-        finally {
-            if( sample_bitmap != null )
-                sample_bitmap.recycle();
+
+        // Every frame is kept as a candidate (a failed decode scores -1.0f, so it can only ever win
+        // if nothing else scored - guaranteeing there is always *something* to save).
+        final BestShotCandidate candidate = new BestShotCandidate(data, sharpness);
+        best_shot_candidates.add(candidate);
+        best_shot_date = current_date;
+        best_shot_location = location;
+
+        // Start the asynchronous face scoring. The bitmap is recycled in the callback (ML Kit reads
+        // it while processing), whether or not the result is still wanted.
+        boolean scoring_started = false;
+        if( sample_bitmap != null && !best_shot_faces_broken ) {
+            try {
+                if( best_shot_face_scorer == null )
+                    best_shot_face_scorer = new BestShotFaceScorer();
+                final Bitmap scored_bitmap = sample_bitmap;
+                final int session = best_shot_session;
+                best_shot_pending_faces++;
+                scoring_started = true;
+                best_shot_face_scorer.score(scored_bitmap, getJpegRotationDegrees(data), face_score -> {
+                    scored_bitmap.recycle();
+                    if( session != best_shot_session )
+                        return; // that burst was already saved/reset
+                    candidate.face_score = face_score;
+                    best_shot_pending_faces--;
+                    if( MyDebug.LOG )
+                        Log.d(TAG, "Best Shot: face score " + face_score + ", pending " + best_shot_pending_faces);
+                    if( best_shot_burst_complete && best_shot_pending_faces <= 0 ) {
+                        boolean ok = finishBestShot();
+                        if( MyDebug.LOG )
+                            Log.d(TAG, "Best Shot: deferred save finished, success: " + ok);
+                    }
+                });
+            }
+            catch(Throwable t) {
+                // couldn't even create the detector: fall back to sharpness-only for good
+                MyDebug.logStackTrace(TAG, "Best Shot: face scoring unavailable, using sharpness only", t);
+                best_shot_faces_broken = true;
+                if( scoring_started ) {
+                    // the callback was never registered
+                    scoring_started = false;
+                    best_shot_pending_faces = Math.max(0, best_shot_pending_faces - 1);
+                }
+            }
         }
+        if( !scoring_started && sample_bitmap != null )
+            sample_bitmap.recycle();
 
-        // Keep this frame's bytes if it's the very first frame seen this burst (guarantees there
-        // is always *something* to save even if every single decode in the burst fails - a
-        // failed decode scores -1.0f, so it can only ever "win" by being the first frame with
-        // nothing yet to beat), or if it scored higher than the current best.
-        if( best_shot_bytes == null || sharpness > best_shot_sharpness ) {
-            if( MyDebug.LOG )
-                Log.d(TAG, "Best Shot: frame " + best_shot_frame_count + " is new best, sharpness " + sharpness);
-            best_shot_bytes = data;
-            best_shot_sharpness = sharpness;
-        }
-
-        int n_images = getBurstNImages();
-        if( best_shot_frame_count >= n_images ) {
-            // Last frame of the burst - now actually save the winning frame, the same way a
-            // normal Standard-mode single-frame shot is saved.
-            if( MyDebug.LOG )
-                Log.d(TAG, "Best Shot: burst complete, saving winning frame, sharpness " + best_shot_sharpness);
-            byte [] winning_bytes = best_shot_bytes;
-            // Reset all buffer state before saving (rather than after), so that an exception
-            // thrown from saveImage() below can never leave stale state around for the next
-            // capture sequence to accidentally pick up.
-            best_shot_bytes = null;
-            best_shot_frame_count = 0;
-            best_shot_sharpness = -1.0f;
-
-            n_capture_images++;
-            List<byte []> images = new ArrayList<>();
-            images.add(winning_bytes);
-            boolean success = saveImage(false, images, current_date, location);
-            if( MyDebug.LOG )
-                Log.d(TAG, "Best Shot: onPictureTaken complete, success: " + success);
-            return success;
+        if( best_shot_frame_count >= getBurstNImages() ) {
+            best_shot_burst_complete = true;
+            if( best_shot_pending_faces <= 0 ) {
+                // Nothing left to wait for - save the same way a normal Standard-mode single-frame
+                // shot is saved.
+                return finishBestShot();
+            }
+            // Still waiting for some face scores: save from the callback, or on the timeout.
+            final int session = best_shot_session;
+            best_shot_handler.postDelayed(() -> {
+                if( session == best_shot_session && best_shot_burst_complete && !best_shot_candidates.isEmpty() ) {
+                    if( MyDebug.LOG )
+                        Log.d(TAG, "Best Shot: face scoring timed out, saving best frame found so far");
+                    finishBestShot();
+                }
+            }, BEST_SHOT_FACE_TIMEOUT_MS);
+            return true;
         }
 
         // Not the last frame yet - this frame has been buffered internally; nothing saved yet on
         // this call, and nothing has gone wrong.
         return true;
+    }
+
+    /** Picks the Best Shot winner: sharpness (normalised to the sharpest frame) multiplied by a
+     *  face-quality factor. If NO frame has a face score the factor is skipped entirely, so the
+     *  result is exactly the previous sharpness-only behaviour. When only some frames have face
+     *  scores, the ones without get a neutral 0.5 so they are neither favoured nor punished.
+     */
+    private BestShotCandidate pickBestShotCandidate() {
+        float max_sharpness = 0.0f;
+        boolean any_face = false;
+        for(BestShotCandidate c : best_shot_candidates) {
+            max_sharpness = Math.max(max_sharpness, c.sharpness);
+            if( c.face_score >= 0.0f )
+                any_face = true;
+        }
+        BestShotCandidate best = null;
+        float best_total = -1.0f;
+        for(BestShotCandidate c : best_shot_candidates) {
+            float sharp_norm = ( max_sharpness > 0.0f && c.sharpness > 0.0f ) ? c.sharpness / max_sharpness : 0.0f;
+            float total = sharp_norm;
+            if( any_face ) {
+                float face = ( c.face_score >= 0.0f ) ? c.face_score : 0.5f;
+                total = sharp_norm * ( (1.0f - BEST_SHOT_FACE_WEIGHT) + BEST_SHOT_FACE_WEIGHT * face );
+            }
+            if( MyDebug.LOG )
+                Log.d(TAG, "Best Shot candidate: sharpness " + c.sharpness + ", face " + c.face_score + ", total " + total);
+            if( best == null || total > best_total ) {
+                best = c;
+                best_total = total;
+            }
+        }
+        return best;
+    }
+
+    /** Saves the winning Best Shot frame and resets the buffer. Returns the saveImage() result. */
+    private boolean finishBestShot() {
+        BestShotCandidate winner = pickBestShotCandidate();
+        Date date = best_shot_date;
+        Location location = best_shot_location;
+        // Reset all buffer state before saving (rather than after), so that an exception thrown
+        // from saveImage() below can never leave stale state around for the next capture sequence
+        // to accidentally pick up.
+        resetBestShotState();
+        if( winner == null || date == null ) {
+            if( MyDebug.LOG )
+                Log.e(TAG, "Best Shot: nothing to save");
+            return false;
+        }
+        n_capture_images++;
+        List<byte []> images = new ArrayList<>();
+        images.add(winner.bytes);
+        boolean success = saveImage(false, images, date, location);
+        if( MyDebug.LOG )
+            Log.d(TAG, "Best Shot: onPictureTaken complete, success: " + success);
+        return success;
+    }
+
+    private void resetBestShotState() {
+        best_shot_frame_count = 0;
+        best_shot_candidates.clear();
+        best_shot_pending_faces = 0;
+        best_shot_burst_complete = false;
+        best_shot_session++;
+        best_shot_date = null;
+        best_shot_location = null;
+    }
+
+    /** Rotation (0/90/180/270, clockwise) needed to make the JPEG upright, from its EXIF
+     *  orientation tag; 0 if there is none or it can't be read.
+     */
+    private static int getJpegRotationDegrees(byte [] jpeg) {
+        try {
+            ExifInterface exif = new ExifInterface(new ByteArrayInputStream(jpeg));
+            switch( exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) ) {
+                case ExifInterface.ORIENTATION_ROTATE_90:
+                    return 90;
+                case ExifInterface.ORIENTATION_ROTATE_180:
+                    return 180;
+                case ExifInterface.ORIENTATION_ROTATE_270:
+                    return 270;
+                default:
+                    return 0;
+            }
+        }
+        catch(Exception e) {
+            return 0;
+        }
     }
 
     @Override

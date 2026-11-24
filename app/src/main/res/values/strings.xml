@@ -951,6 +951,8 @@
 
     <string name="preference_panorama_crop" translatable="false">Panorama auto-crop</string>
     <string name="preference_panorama_crop_summary" translatable="false">Crops the wavy edges off panorama photos.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Panorama captures the full 360° sphere instead of a strip: start level, then follow the marker around, up and down. Hold the phone upright. Experimental.</string>
 
     <string name="panorama_info" translatable="false">To take a panorama image, hold your device in portrait orientation, and click to take a photo to start the panorama. Then rotate your device either left or right to move the centred white circle over the blue dot. After each new image is captured, keep rotating your device to cover each new blue dot that appears in turn.\n\nClick the tick icon to save the panorama, or the cross icon to cancel.\n\nNote that panorama photos can take time to process and save.</string>
 
@@ -1167,6 +1169,8 @@
     <string name="preference_ai_scene_detection_summary" translatable="false">In Standard mode, AI evaluates the shot and calibrates the image automatically.</string>
     <string name="preference_best_shot">Best Shot</string>
     <string name="preference_best_shot_summary" translatable="false">Takes 3 frames per shutter press and keeps the sharpest. Useful for moving subjects or low light. Adds slight capture time. Not yet validated on real hardware.</string>
+    <string name="preference_object_tracking">Object Tracking Focus</string>
+    <string name="preference_object_tracking_summary">Keeps focus and metering on the tapped object as it moves. Back camera only. Not validated on real hardware yet.</string>
 
     <string name="preference_save_preshots" translatable="false">Save preview shots</string>
     <string name="preference_save_preshots_summary" translatable="false">Saves a short video of the moments before each photo. Not supported in expo, focus bracketing or panorama modes.\n%s</string>

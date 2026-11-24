@@ -871,6 +871,8 @@
 
     <string name="preference_panorama_crop">自動裁剪全景照片</string>
     <string name="preference_panorama_crop_summary">在全景模式，是否裁剪照片沒有對齊的邊緣\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">全景會拍攝完整的 360° 球面，而非單一長條：請先保持水平，再依標記向四周、上方與下方拍攝。請直立持機。實驗性功能。</string>
 
     <string name="panorama_info">拍攝全景照片時，請將裝置保持直向。點擊拍照按鈕後，向左或向右旋轉裝置，將居中的白色圓圈移到藍點上。拍攝新圖片後，繼續旋轉裝置以覆蓋依次顯示的每個新藍點。\n\n點擊打勾圖示來儲存全景照片，或者點擊打叉圖示取消全景照片。\n\n注意處理和儲存全景照片需要耗費一些時間。</string>
 
@@ -1056,6 +1058,8 @@
     <string name="preference_auto_night_mode_summary">獨立於自動 HDR、自動曝光校正與場景偵測。在標準模式下，光線不足時會切換至夜間模式（無法使用閃光燈／手動對焦，拍攝較慢）。需要裝置支援。</string>
     <string name="preference_best_shot">最佳快照</string>
     <string name="preference_best_shot_summary">每次按下快門會拍攝 3 張影像並保留最清晰的一張。適用於移動中的主體或低光環境。會略微增加拍攝時間。尚未在實際硬體上驗證。</string>
+    <string name="preference_object_tracking">物件追蹤對焦</string>
+    <string name="preference_object_tracking_summary">在所點選的物件移動時，保持對焦與測光在該物件上。僅限後置鏡頭。尚未在真實硬體上驗證。</string>
     <string name="preference_color_boost_blue_scale">色彩增強：藍色比例</string>
     <string name="preference_color_boost_blue_scale_summary">藍色通道乘數偏移量，加到 1 上（例如 0.09 = +9%% 藍色）。預設 0.0（不變）。</string>
     <string name="preference_color_boost_green_scale">色彩增強：綠色比例</string>

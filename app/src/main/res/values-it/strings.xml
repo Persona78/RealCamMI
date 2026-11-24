@@ -865,6 +865,8 @@
 
     <string name="preference_panorama_crop">Auto-ritaglia panorama</string>
     <string name="preference_panorama_crop_summary">In modalità panorama, determina se rimuovere i bordi storti\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Il panorama cattura l\'intera sfera a 360° invece di una striscia: parti in piano e segui il segnale intorno, in alto e in basso. Tieni il telefono in verticale. Sperimentale.</string>
 
     <string name="panorama_info">Per scattare un\'immagine panoramica, tieni il dispositivo in orientamento verticale e clicca per scattare una foto per avviare il panorama. Poi ruota il dispositivo a sinistra o a destra per spostare il cerchio bianco centrale sul punto blu. Dopo che ogni nuova immagine è stata catturata, continua a ruotare il dispositivo per coprire ogni nuovo punto blu che appare successivamente.\n\nClicca sul segno di spunta per salvare il panorama, o sull\'icona a croce per annullare.\n\Nota che le foto panoramiche possono richiedere tempo per essere elaborate e salvate.</string>
 
@@ -1018,6 +1020,8 @@
     <string name="preference_auto_night_mode_summary">Indipendente da HDR Automatico, Correzione Automatica dell\'Esposizione e Rilevamento Scena. In modalità Standard, passa a modalità Notte con poca luce (flash/messa a fuoco manuale non disponibili, scatto più lento). Richiede supporto del dispositivo.</string>
     <string name="preference_best_shot">Scatto Migliore</string>
     <string name="preference_best_shot_summary">Scatta 3 fotogrammi per pressione dell\'otturatore e conserva il più nitido. Utile per soggetti in movimento o poca luce. Aggiunge un po\' di tempo di scatto. Non ancora validato su hardware reale.</string>
+    <string name="preference_object_tracking">Messa a fuoco con tracciamento oggetto</string>
+    <string name="preference_object_tracking_summary">Mantiene la messa a fuoco sull\'oggetto toccato mentre si muove. Solo fotocamera posteriore. Non ancora validato su hardware reale.</string>
     <string name="preference_camera2_dummy_capture_hack">Attiva correzione scatto fittizio HDR/expo</string>
     <string name="preference_camera2_dummy_capture_hack_summary">Prova questa opzione se gli scatti HDR/expo risultano con la stessa esposizione. Rilevante solo con la raffica rapida HDR/expo attivata.</string>
     <string name="preference_color_boost_blue_scale">Color Boost: Scala Blu</string>

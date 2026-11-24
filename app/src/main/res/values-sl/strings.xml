@@ -866,6 +866,8 @@
 
     <string name="preference_panorama_crop">Samodejno obreži panoramo</string>
     <string name="preference_panorama_crop_summary">Obrezovanje nazobčanih robov panoramske slike\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Panorama zajame celotno kroglo 360° namesto traku: začnite vodoravno in sledite oznaki naokoli, navzgor in navzdol. Telefon držite pokonci. Eksperimentalno.</string>
 
     <string name="panorama_info">Za zajem panoramske slike držite napravo v pokončnem položaju in kliknite za slikanje fotografije, da začnete panoramo.  Nato premaknite napravo levo ali desno, da bel krog na sredini premaknate na modro piko.  Ko se vsaka nova slika zajame, še naprej premikajte napravo, da pokrijete vsako novo modro piko.\n\nKliknite na kljukico, da shranite panoramo, ali križec, da jo prekličete.\n\nUpoštevajte, da traja nekaj časa, da se panoramske fotografije obdelajo in shranijo.</string>
 
@@ -1018,6 +1020,8 @@
     <string name="preference_auto_night_mode_summary">Neodvisno od Samodejnega HDR, Samodejne Korekcije Osvetlitve in Zaznavanja Prizora. V standardnem načinu preklopi v nočni način pri šibki svetlobi (bliskavica/ročno ostrenje nista na voljo, počasnejši zajem). Zahteva podporo naprave.</string>
     <string name="preference_best_shot">Najboljši Posnetek</string>
     <string name="preference_best_shot_summary">Ob vsakem pritisku sprožilca posname 3 slike in obdrži najostrejšo. Uporabno za premikajoče se subjekte ali šibko svetlobo. Nekoliko podaljša čas zajema. Še ni preverjeno na resnični strojni opremi.</string>
+    <string name="preference_object_tracking">Ostrenje s sledenjem predmeta</string>
+    <string name="preference_object_tracking_summary">Ohranja ostrino na izbranem predmetu, ko se premika. Samo zadnja kamera. Še ni preizkušeno na pravi strojni opremi.</string>
     <string name="preference_camera2_dummy_capture_hack">Omogoči popravek navideznega zajema HDR/expo</string>
     <string name="preference_camera2_dummy_capture_hack_summary">Poskusite to, če posnetki HDR/expo izpadejo z enako osvetlitvijo. Pomembno le, če je omogočen tudi hitri niz HDR/expo.</string>
     <string name="preference_color_boost_blue_scale">Ojačanje Barv: Modra Lestvica</string>

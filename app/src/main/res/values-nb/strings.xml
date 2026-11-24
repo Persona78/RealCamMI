@@ -682,6 +682,8 @@
     <string name="preference_auto_night_mode_summary">Uavhengig av Auto HDR, Automatisk Eksponeringskorreksjon og Scenegjenkjenning. I standardmodus byttes det til Nattmodus ved svakt lys (blits/manuelt fokus er utilgjengelig, tregere opptak). Krever enhetsstøtte.</string>
     <string name="preference_best_shot">Beste Bilde</string>
     <string name="preference_best_shot_summary">Tar 3 bilder per lukkertrykk og beholder det skarpeste. Nyttig for objekter i bevegelse eller svakt lys. Øker opptakstiden litt. Ennå ikke validert på ekte maskinvare.</string>
+    <string name="preference_object_tracking">Fokus med objektsporing</string>
+    <string name="preference_object_tracking_summary">Holder fokus på objektet du trykket på mens det beveger seg. Bare bakkamera. Ikke validert på ekte maskinvare ennå.</string>
     <string name="preference_burst_interval_0_5s">0,5s</string>
     <string name="preference_camera2_dummy_capture_hack">Slå på fiks for dummy-opptak HDR/expo</string>
     <string name="preference_camera2_dummy_capture_hack_summary">Prøv dette hvis HDR/expo-bilder kommer ut med samme eksponering. Kun relevant hvis rask HDR/expo-serie også er aktivert.</string>
@@ -858,6 +860,8 @@
     <string name="preference_opencv_sharpen_summary">Skjerper bilder etter opptak ved hjelp av uskarp maske. Forbedrer detaljer uten fargekanter.</string>
     <string name="preference_panorama_crop">Automatisk beskjæring av panorama</string>
     <string name="preference_panorama_crop_summary">Beskjærer de bølgete kantene av panoramabilder.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Panoramaet tar hele 360°-kula i stedet for en stripe: start vannrett og følg markøren rundt, opp og ned. Hold telefonen oppreist. Eksperimentelt.</string>
     <string name="preference_panorama_save">Originale panoramabilder</string>
     <string name="preference_panorama_save_all">Lagre originale bilder</string>
     <string name="preference_panorama_save_all_plus_debug">Lagre originale bilder pluss feilsøkings-XML</string>

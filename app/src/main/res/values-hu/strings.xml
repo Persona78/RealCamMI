@@ -644,6 +644,8 @@
     <string name="preference_auto_night_mode_summary">Független az Automatikus HDR-től, az Automatikus Expozíciókorrekciótól és a Jelenetfelismeréstől. Standard módban gyenge fénynél Éjszakai módra vált (a vaku/manuális fókusz nem érhető el, lassabb felvétel). Eszköztámogatást igényel.</string>
     <string name="preference_best_shot">Legjobb Felvétel</string>
     <string name="preference_best_shot_summary">Zárkioldásonként 3 képkockát készít, és a legélesebbet tartja meg. Hasznos mozgó alanyoknál vagy gyenge fénynél. Kissé megnöveli a felvételi időt. Még nincs ellenőrizve valós hardveren.</string>
+    <string name="preference_object_tracking">Fókusz tárgykövetéssel</string>
+    <string name="preference_object_tracking_summary">A megérintett tárgyon tartja a fókuszt, amíg mozog. Csak hátsó kamera. Még nincs valós eszközön ellenőrizve.</string>
     <string name="preference_burst_interval_0_5s">0,5mp</string>
     <string name="preference_camera2_dummy_capture_hack">Próba HDR/expo javítás engedélyezése</string>
     <string name="preference_camera2_dummy_capture_hack_summary">Próbálja ki ezt, ha a HDR/expo felvételek azonos expozícióval jönnek ki. Csak a gyors HDR/expo sorozat engedélyezése esetén releváns.</string>
@@ -825,6 +827,8 @@
     <string name="preference_opencv_sharpen_summary">Élesíti a fényképeket a felvétel után élességmaszk használatával. Javítja a részletességet színszegélyezés nélkül.</string>
     <string name="preference_panorama_crop">Panoráma automatikus vágás</string>
     <string name="preference_panorama_crop_summary">Levágja a panorámafényképek hullámos széleit.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">A panoráma a teljes 360°-os gömböt rögzíti sáv helyett: indítson vízszintesen, majd kövesse a jelölőt körbe, fel és le. Tartsa a telefont függőlegesen. Kísérleti.</string>
     <string name="preference_panorama_save">Panoráma eredeti képei</string>
     <string name="preference_panorama_save_all">Eredeti képek mentése</string>
     <string name="preference_panorama_save_all_plus_debug">Eredeti képek plusz hibakereső XML mentése</string>

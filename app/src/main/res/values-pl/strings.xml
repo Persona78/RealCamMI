@@ -869,6 +869,8 @@
 
     <string name="preference_panorama_crop">Automatyczne kadrowanie panoramy</string>
     <string name="preference_panorama_crop_summary">W trybie panoramy: Usuwa faliste granice\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Panorama obejmuje pełną sferę 360° zamiast pasa: zacznij poziomo i podążaj za znacznikiem dookoła, w górę i w dół. Trzymaj telefon pionowo. Eksperymentalne.</string>
 
     <string name="panorama_info">Aby zrobić zdjęcie panoramiczne, trzymając urządzenie pionowo dotknij przycisku "Zrób zdjęcie". Następnie skieruj urządzenie w lewo lub w prawo tak, aby białe kółko (na środku ekranu) pokryło się z niebieską kropką. Po przechwyceniu każdego nowego zdjęcia kieruj urządzenie, aby zakryć po kolei każdą nową niebieską kropkę.\n\nDotknij ikonkę "fajki", aby zapisać panoramę, lub ikonę "krzyżyka", aby anulować.\n\nPamiętaj, że przetwarzanie i zapisywanie zdjęć panoramicznych może zająć trochę czasu.</string>
 
@@ -1053,6 +1055,8 @@
     <string name="preference_auto_night_mode_summary">Niezależne od Auto HDR, Automatycznej Korekcji Ekspozycji i Wykrywania Sceny. W trybie Standardowym przełącza na tryb Nocny przy słabym oświetleniu (lampa błyskowa/ręczna ostrość niedostępne, wolniejsze przechwytywanie). Wymaga obsługi przez urządzenie.</string>
     <string name="preference_best_shot">Najlepsze Ujęcie</string>
     <string name="preference_best_shot_summary">Wykonuje 3 klatki na jedno naciśnięcie migawki i zachowuje najostrzejszą. Przydatne dla ruchomych obiektów lub słabego oświetlenia. Nieznacznie wydłuża czas przechwytywania. Jeszcze nie zweryfikowane na rzeczywistym sprzęcie.</string>
+    <string name="preference_object_tracking">Ostrość ze śledzeniem obiektu</string>
+    <string name="preference_object_tracking_summary">Utrzymuje ostrość na dotkniętym obiekcie, gdy się porusza. Tylko tylny aparat. Jeszcze niesprawdzone na prawdziwym sprzęcie.</string>
     <string name="preference_color_boost_blue_scale">Wzmocnienie Koloru: Skala Niebieskiego</string>
     <string name="preference_color_boost_blue_scale_summary">Przesunięcie mnożnika kanału niebieskiego, dodane do 1 (np. 0.09 = +9%% niebieskiego). Domyślnie 0.0 (bez zmian).</string>
     <string name="preference_color_boost_green_scale">Wzmocnienie Koloru: Skala Zielonego</string>

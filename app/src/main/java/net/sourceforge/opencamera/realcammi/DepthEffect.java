@@ -52,6 +52,18 @@ import java.util.List;
  *  filter, the one Gaussian blur layer) run at a capped working resolution (WORK_LONG_SIDE),
  *  and only the final blend re-touches full resolution, using whole-Mat vector operations.
  *
+ *  [REALCAMMI FORK 2026-10-08] Subject-aware refinement: when ML Kit Selfie Segmentation
+ *  (see SubjectSegmenter.java) finds a person in the photo, the depth-only result is refined:
+ *   - the focal plane is the median depth INSIDE the person (instead of the centre of the frame,
+ *     so an off-centre subject is still the one in focus);
+ *   - the person is protected from blur (depth errors on hair, hands or clothing can no longer
+ *     blur parts of the subject);
+ *   - the background gets a soft minimum blur, scaled by (1 - person), so a wall right behind
+ *     the subject - where depth alone sees "almost the same depth" - still separates.
+ *  The person mask is soft (edge-refined with the same guided filter as the depth map), so the
+ *  blend stays a continuous per-pixel alpha - never a hard cut-out. If no person is found (or
+ *  segmentation fails/times out) the previous depth-only behaviour is used unchanged.
+ *
  *  Uses MiDaS v2.1 small (https://github.com/isl-org/MiDaS), bundled as
  *  assets/midas_v21_small.tflite. Input: resize to 256x256, normalise to [-1,1] per channel -
  *  confirmed against two independent sources for this exact model file. Output:
@@ -115,6 +127,24 @@ public class DepthEffect {
     // qualidade do modelo - setNumThreads() só afeta a velocidade da inferência.
     private static final int MAX_INFERENCE_THREADS = 4;
 
+    // [REALCAMMI FORK 2026-10-08] Subject-aware refinement constants (see class doc). All initial
+    // estimates, not yet tuned on-device.
+    // Ignore the mask if people cover less than 2% or more than 85% of the frame (false positive,
+    // or a face filling the whole frame where there is no background to separate).
+    private static final double PERSON_MIN_COVERAGE = 0.02;
+    private static final double PERSON_MAX_COVERAGE = 0.85;
+    // Mask values above this count as "inside the person" when estimating the focus depth, and at
+    // least this many (subsampled) pixels must qualify.
+    private static final float PERSON_CORE_THRESHOLD = 0.6f;
+    private static final int PERSON_MIN_SAMPLES = 50;
+    // Minimum background blur (fraction of the full blur weight) away from the person.
+    private static final float PERSON_BACKGROUND_BLUR_FLOOR = 0.30f;
+    // Guided-filter radius (working-resolution px) used to snap the mask to the image edges.
+    private static final int PERSON_MASK_REFINE_RADIUS = 8;
+
+    private SubjectSegmenter subjectSegmenter = null; // created lazily on first use
+    private boolean subjectSegmenterBroken = false; // creation failed: depth-only from now on
+
     private float maxBlurSigma = DEFAULT_MAX_BLUR_SIGMA;
 
     private float falloffSharpness = DEFAULT_FALLOFF_SHARPNESS;
@@ -139,6 +169,10 @@ public class DepthEffect {
     public void close() {
         if( interpreter != null )
             interpreter.close();
+        if( subjectSegmenter != null ) {
+            subjectSegmenter.close();
+            subjectSegmenter = null;
+        }
     }
 
     /** Sets the blur strength preset chosen in Settings (preference_depth_blur_strength),
@@ -249,6 +283,7 @@ public class DepthEffect {
      */
     public Bitmap apply(Bitmap bitmap) {
         Mat depthWork = null, guide = null, depthRefined = null, delta = null, weight = null;
+        Mat personMask = null;
         Mat weightFull = null, weight3ch = null, oneMinusWeight3ch = null;
         Mat sharp = null, blurredSmall = null, blurredFull = null;
         Mat sharpWeighted = null, blurWeighted = null, result = null, resultRgba = null;
@@ -278,7 +313,14 @@ public class DepthEffect {
 
             // --- Focus depth: median of the central region (proxy for "the subject" - see
             // class doc comment; a reasonable v1 assumption for typical portrait framing) ---
-            float focusDepth = medianOfCentralRegion(depthRefined, workW, workH);
+            // [REALCAMMI FORK 2026-10-08] If a person is found, focus on THEM (median depth inside the
+            // person mask) instead of the centre of the frame; otherwise the original behaviour.
+            personMask = computePersonMask(workBitmap, workW, workH, guide);
+            float focusDepth = -1.0f;
+            if( personMask != null )
+                focusDepth = medianInsideMask(depthRefined, personMask, workW, workH);
+            if( focusDepth < 0.0f )
+                focusDepth = medianOfCentralRegion(depthRefined, workW, workH);
 
             // --- Per-pixel blur weight in [0,1]: 0 = sharp (at focus), 1 = max background
             // blur. Saturating curve (1 - exp(-k*delta)) - ramps up smoothly then plateaus,
@@ -291,6 +333,21 @@ public class DepthEffect {
             Mat ones = Mat.ones(weight.size(), weight.type());
             Core.subtract(ones, weight, weight);
             ones.release();
+
+            // [REALCAMMI FORK 2026-10-08] Subject-aware refinement (see class doc): protect the
+            // person from blur and give the background a soft minimum blur.
+            if( personMask != null ) {
+                Mat onesPerson = Mat.ones(personMask.size(), personMask.type());
+                Mat notPerson = new Mat();
+                Core.subtract(onesPerson, personMask, notPerson);
+                onesPerson.release();
+                Core.multiply(weight, notPerson, weight);
+                Mat backgroundFloor = new Mat();
+                Core.multiply(notPerson, new Scalar(PERSON_BACKGROUND_BLUR_FLOOR), backgroundFloor);
+                Core.max(weight, backgroundFloor, weight);
+                backgroundFloor.release();
+                notPerson.release();
+            }
 
             // Upsample the (single-channel, cheap) weight map to full resolution
             weightFull = new Mat();
@@ -382,7 +439,7 @@ public class DepthEffect {
         }
         finally {
             // release everything - best-effort, a null or already-released Mat is harmless here
-            for(Mat m : new Mat[]{ depthWork, guide, depthRefined, delta, weight, weightFull,
+            for(Mat m : new Mat[]{ depthWork, guide, depthRefined, delta, weight, personMask, weightFull,
                     weight3ch, oneMinusWeight3ch, sharp, blurredSmall, blurredFull,
                     sharpWeighted, blurWeighted, result, resultRgba }) {
                 if( m != null ) m.release();
@@ -390,6 +447,86 @@ public class DepthEffect {
             if( workBitmap != null )
                 workBitmap.recycle();
         }
+    }
+
+    /** [REALCAMMI FORK 2026-10-08] Returns a soft person mask (CV_32F, workW x workH, values in
+     *  [0,1], edge-refined against [guide]), or null if there is no usable person in the photo or
+     *  segmentation isn't available. The caller owns (and must release) the returned Mat.
+     */
+    private Mat computePersonMask(Bitmap workBitmap, int workW, int workH, Mat guide) {
+        if( subjectSegmenterBroken )
+            return null;
+        if( subjectSegmenter == null ) {
+            try {
+                subjectSegmenter = new SubjectSegmenter();
+            }
+            catch(Throwable t) {
+                if( MyDebug.LOG )
+                    Log.e(TAG, "couldn't create SubjectSegmenter, using depth only: " + t.getMessage());
+                subjectSegmenterBroken = true;
+                return null;
+            }
+        }
+        Mat raw = null, resized = null, refined = null;
+        try {
+            SubjectSegmenter.Mask m = subjectSegmenter.segment(workBitmap);
+            if( m == null )
+                return null;
+            raw = new Mat(m.height, m.width, CvType.CV_32F);
+            raw.put(0, 0, m.data);
+            if( m.width != workW || m.height != workH ) {
+                resized = new Mat();
+                Imgproc.resize(raw, resized, new Size(workW, workH), 0, 0, Imgproc.INTER_LINEAR);
+                raw.release();
+                raw = resized;
+                resized = null;
+            }
+            double coverage = Core.mean(raw).val[0];
+            if( MyDebug.LOG )
+                Log.d(TAG, "person mask coverage: " + coverage);
+            if( coverage < PERSON_MIN_COVERAGE || coverage > PERSON_MAX_COVERAGE )
+                return null;
+            refined = fastGuidedFilter(guide, raw, PERSON_MASK_REFINE_RADIUS, 1e-3);
+            Core.min(refined, new Scalar(1.0), refined);
+            Core.max(refined, new Scalar(0.0), refined);
+            Mat result = refined;
+            refined = null; // ownership passes to the caller
+            return result;
+        }
+        catch(Throwable t) {
+            if( MyDebug.LOG )
+                Log.e(TAG, "person mask failed, using depth only: " + t.getMessage());
+            return null;
+        }
+        finally {
+            if( raw != null ) raw.release();
+            if( resized != null ) resized.release();
+            if( refined != null ) refined.release();
+        }
+    }
+
+    /** Median of [depth] over the pixels where [mask] is above PERSON_CORE_THRESHOLD (sampled
+     *  every 4th pixel), or -1 if too few pixels qualify. Both Mats are single-channel CV_32F,
+     *  w x h.
+     */
+    private float medianInsideMask(Mat depth, Mat mask, int w, int h) {
+        float [] d = new float[w * h];
+        float [] mk = new float[w * h];
+        depth.get(0, 0, d);
+        mask.get(0, 0, mk);
+        float [] values = new float[(w / 4 + 1) * (h / 4 + 1)];
+        int n = 0;
+        for(int y = 0; y < h; y += 4) {
+            for(int x = 0; x < w; x += 4) {
+                int idx = y * w + x;
+                if( mk[idx] > PERSON_CORE_THRESHOLD )
+                    values[n++] = d[idx];
+            }
+        }
+        if( n < PERSON_MIN_SAMPLES )
+            return -1.0f;
+        java.util.Arrays.sort(values, 0, n);
+        return values[n / 2];
     }
 
     private float medianOfCentralRegion(Mat depthFull, int w, int h) {

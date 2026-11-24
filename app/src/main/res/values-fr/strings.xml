@@ -606,6 +606,8 @@
     <string name="preference_auto_night_mode_summary">Indépendant du HDR Auto, de la Correction d\'Exposition et de la Détection de Scène. En mode Standard, passe en mode Nuit en cas de faible luminosité (flash/mise au point manuelle indisponibles, capture plus lente). Nécessite la prise en charge de l\'appareil.</string>
     <string name="preference_best_shot">Meilleure Photo</string>
     <string name="preference_best_shot_summary">Prend 3 images par pression du déclencheur et conserve la plus nette. Utile pour les sujets en mouvement ou en faible luminosité. Ajoute un peu de temps de capture. Pas encore validé sur du matériel réel.</string>
+    <string name="preference_object_tracking">Mise au point avec suivi d\'objet</string>
+    <string name="preference_object_tracking_summary">Garde la mise au point sur l\'objet touché pendant qu\'il bouge. Caméra arrière uniquement. Pas encore validé sur du matériel réel.</string>
     <string name="preference_burst_interval_0_5s">0,5s</string>
     <string name="preference_calibrate_level">Calibrer l\'angle du niveau</string>
     <string name="preference_calibrate_level_calibrate">Calibrer</string>
@@ -805,6 +807,8 @@
     <string name="preference_opencv_sharpen_summary">Augmente la netteté des photos après la capture à l\'aide d\'un masque flou. Améliore le détail sans franges de couleur.</string>
     <string name="preference_panorama_crop">Recadrage automatique du panorama</string>
     <string name="preference_panorama_crop_summary">Recadre les bords ondulés des photos panoramiques.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Le panorama capture la sphère complète à 360° au lieu d\'une bande : commencez à plat et suivez le repère tout autour, vers le haut et le bas. Tenez le téléphone à la verticale. Expérimental.</string>
     <string name="preference_panorama_save">Images originales du panorama</string>
     <string name="preference_panorama_save_all">Enregistrer les images originales</string>
     <string name="preference_panorama_save_all_plus_debug">Enregistrer les images originales et le XML de débogage</string>

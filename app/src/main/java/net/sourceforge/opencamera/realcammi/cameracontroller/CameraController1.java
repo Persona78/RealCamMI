@@ -791,6 +791,27 @@ public class CameraController1 extends CameraController {
         // no-op - AI scene detection needs the Camera2-only analysis ImageReader
     }
 
+    // [REALCAMMI FORK 2026-10-08] Object tracking focus needs the Camera2-only analysis ImageReader.
+    @Override
+    public void setObjectTrackingEnabled(boolean enabled) {
+        // no-op
+    }
+
+    @Override
+    public void setObjectTrackingCallback(ObjectTrackingCallback callback) {
+        // no-op
+    }
+
+    @Override
+    public void startObjectTracking(float camera_x, float camera_y, int rotation_degrees) {
+        // no-op
+    }
+
+    @Override
+    public void stopObjectTracking() {
+        // no-op
+    }
+
     @Override
     public int getCameraExtension() {
         return -1;

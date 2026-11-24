@@ -281,6 +281,9 @@ public class PreferenceSubPhoto extends PreferenceSubScreen {
 
             pref = findPreference("preference_panorama_save");
             pg.removePreference(pref);
+
+            pref = findPreference("preference_panorama_sphere"); // [REALCAMMI FORK 2026-10-11]
+            pg.removePreference(pref);
         }
 
         if( !using_android_l ) {

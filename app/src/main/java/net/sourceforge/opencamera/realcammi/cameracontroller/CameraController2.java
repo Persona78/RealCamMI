@@ -57,6 +57,7 @@ import androidx.preference.PreferenceManager;
 import net.sourceforge.opencamera.realcammi.HDRProcessor;
 import net.sourceforge.opencamera.realcammi.MyDebug;
 import net.sourceforge.opencamera.realcammi.PreferenceKeys;
+import net.sourceforge.opencamera.realcammi.ObjectTracker;
 import net.sourceforge.opencamera.realcammi.SceneDetector;
 
 import java.nio.ByteBuffer;
@@ -314,6 +315,17 @@ public class CameraController2 extends CameraController {
     private boolean analysis_broken; // [REALCAMMI FORK] set true after an unrecoverable MLKit/SceneDetector failure - stops retrying every frame for the rest of this camera session
     private boolean analysis_enabled; // [REALCAMMI FORK] set via setAnalysisEnabled(), mirrors setCameraExtension()'s pattern - only create/feed the analysis reader when some feature actually needs it (currently: Auto HDR)
     private SceneCategoryCallback scene_category_callback; // [REALCAMMI FORK] optional external observer, e.g. Preview.java's debug toast
+    // [REALCAMMI FORK 2026-10-08] Object tracking focus (see ObjectTracker.java). The tracker is
+    // created lazily on the first startObjectTracking(); the analysis reader is created when EITHER
+    // analysis_enabled (scene detection) or object_tracking_enabled is set.
+    private boolean object_tracking_enabled;
+    private volatile ObjectTracker objectTracker;
+    private ObjectTrackingCallback object_tracking_callback;
+    private boolean tracking_broken; // an unrecoverable tracker failure: stop trying for this session
+    private long last_tracking_frame_time_ms; // throttling for the tracker
+    private static final long TRACKING_MIN_INTERVAL_MS = 140; // ~7 frames/sec to the tracker
+    private static final int TRACKING_ANALYSIS_WIDTH = 640; // ML Kit object detection wants >= 480x360
+    private static final int TRACKING_ANALYSIS_HEIGHT = 480;
 
     private BurstType burst_type = BurstType.BURSTTYPE_NONE;
     // for BURSTTYPE_EXPO:
@@ -4353,6 +4365,64 @@ public class CameraController2 extends CameraController {
         this.scene_category_callback = callback;
     }
 
+    // [REALCAMMI FORK 2026-10-08] Object tracking focus - see ObjectTracker.java for the design and
+    // the coordinate conventions. Only the back camera is tracked (the front one would need
+    // mirroring), and not during camera-extension sessions (no analysis reader there).
+    @Override
+    public void setObjectTrackingEnabled(boolean enabled) {
+        if( MyDebug.LOG )
+            Log.d(TAG, "setObjectTrackingEnabled: " + enabled);
+        this.object_tracking_enabled = enabled;
+        if( !enabled )
+            stopObjectTracking();
+    }
+
+    @Override
+    public void setObjectTrackingCallback(ObjectTrackingCallback callback) {
+        this.object_tracking_callback = callback;
+    }
+
+    @Override
+    public void startObjectTracking(float camera_x, float camera_y, int rotation_degrees) {
+        if( !object_tracking_enabled || tracking_broken || analysisImageReader == null
+                || characteristics_facing != Facing.FACING_BACK ) {
+            return;
+        }
+        try {
+            if( objectTracker == null ) {
+                objectTracker = new ObjectTracker(new ObjectTracker.Listener() {
+                    @Override
+                    public void onTargetMoved(float x, float y) {
+                        ObjectTrackingCallback callback = object_tracking_callback;
+                        if( callback != null )
+                            callback.onTargetMoved(x, y);
+                    }
+
+                    @Override
+                    public void onTargetLost() {
+                        ObjectTrackingCallback callback = object_tracking_callback;
+                        if( callback != null )
+                            callback.onTargetLost();
+                    }
+                });
+            }
+            objectTracker.start(camera_x, camera_y, rotation_degrees);
+        }
+        catch(Throwable t) {
+            if( MyDebug.LOG )
+                Log.e(TAG, "couldn't start object tracking: " + t.getMessage());
+            tracking_broken = true;
+            objectTracker = null;
+        }
+    }
+
+    @Override
+    public void stopObjectTracking() {
+        ObjectTracker tracker = objectTracker;
+        if( tracker != null )
+            tracker.stop();
+    }
+
     @Override
     public int getCameraExtension() {
         if( isCameraExtension() )
@@ -4584,7 +4654,12 @@ public class CameraController2 extends CameraController {
         }
         closeAnalysisImageReader();
         analysis_broken = false; // [REALCAMMI FORK] fresh session, fresh chance
-        analysisImageReader = ImageReader.newInstance(ANALYSIS_WIDTH, ANALYSIS_HEIGHT, ImageFormat.YUV_420_888, 2);
+        tracking_broken = false;
+        // [REALCAMMI FORK 2026-10-08] Object tracking needs a bigger frame than scene detection (ML Kit
+        // object detection recommends at least 480x360); SceneDetector copes with any size.
+        analysisImageReader = object_tracking_enabled
+                ? ImageReader.newInstance(TRACKING_ANALYSIS_WIDTH, TRACKING_ANALYSIS_HEIGHT, ImageFormat.YUV_420_888, 2)
+                : ImageReader.newInstance(ANALYSIS_WIDTH, ANALYSIS_HEIGHT, ImageFormat.YUV_420_888, 2);
         if( MyDebug.LOG ) {
             Log.d(TAG, "created new analysisImageReader: " + analysisImageReader);
             Log.d(TAG, "analysisImageReader surface: " + analysisImageReader.getSurface().toString());
@@ -4595,16 +4670,29 @@ public class CameraController2 extends CameraController {
             Image image = reader.acquireLatestImage();
             if( image == null )
                 return;
-            if( analysis_broken ) {
-                // [REALCAMMI FORK] a previous frame already hit an unrecoverable MLKit/
-                // SceneDetector error this session - stop retrying every throttled frame,
-                // just let normal (non-AI-assisted) capture continue.
-                image.close();
-                return;
-            }
             long now = System.currentTimeMillis();
-            if( now - last_analysis_frame_time_ms < ANALYSIS_MIN_INTERVAL_MS ) {
-                // throttled: drop this frame, don't hand it to MLKit
+            // [REALCAMMI FORK 2026-10-08] Object tracking gets its own, faster throttle. The tracker
+            // only COPIES the frame (it doesn't close or keep it), so scene detection below can
+            // still use the very same Image.
+            ObjectTracker tracker = objectTracker;
+            if( tracker != null && tracker.isActive() && !tracking_broken
+                    && now - last_tracking_frame_time_ms >= TRACKING_MIN_INTERVAL_MS ) {
+                last_tracking_frame_time_ms = now;
+                try {
+                    tracker.onFrame(image);
+                }
+                catch(Throwable t) {
+                    if( MyDebug.LOG )
+                        Log.e(TAG, "object tracking failed, disabling for this session: " + t.getMessage());
+                    tracking_broken = true;
+                    tracker.stop();
+                }
+            }
+            if( !analysis_enabled || analysis_broken || now - last_analysis_frame_time_ms < ANALYSIS_MIN_INTERVAL_MS ) {
+                // Scene detection isn't wanted for this frame: it's not enabled (the reader may exist
+                // only for object tracking), a previous frame already hit an unrecoverable MLKit/
+                // SceneDetector error this session (stop retrying, let normal capture continue), or
+                // this frame is throttled. Either way don't hand it to MLKit.
                 image.close();
                 return;
             }
@@ -4655,6 +4743,12 @@ public class CameraController2 extends CameraController {
         if( sceneDetector != null ) {
             sceneDetector.close();
             sceneDetector = null;
+        }
+        // [REALCAMMI FORK 2026-10-08] a tracked object doesn't survive a session change; the tracker
+        // is recreated on the next startObjectTracking()
+        if( objectTracker != null ) {
+            objectTracker.close();
+            objectTracker = null;
         }
     }
 
@@ -6069,7 +6163,7 @@ public class CameraController2 extends CameraController {
                 // restrictions — see the checks above this try block). Also gated on
                 // analysis_enabled, set via setAnalysisEnabled() - no consuming feature
                 // (currently only Auto HDR) means no reason to pay the extra surface/MLKit cost.
-                if( analysis_enabled && sessionType != SessionType.SESSIONTYPE_EXTENSION && !(want_raw && raw_size != null) ) {
+                if( (analysis_enabled || object_tracking_enabled) && sessionType != SessionType.SESSIONTYPE_EXTENSION && !(want_raw && raw_size != null) ) {
                     createAnalysisImageReader();
                 }
                 else {

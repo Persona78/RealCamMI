@@ -375,6 +375,14 @@ public abstract class CameraController {
         void onSceneCategoryChanged(SceneDetector.SceneCategory category);
     }
 
+    // [REALCAMMI FORK 2026-10-08] Object tracking focus: reports where the tracked object now is, in
+    // camera coordinates (-1000..1000), so Preview can move the focus/metering area. Only ever fires on
+    // CameraController2 (needs the Camera2-only analysis ImageReader).
+    public interface ObjectTrackingCallback {
+        void onTargetMoved(float camera_x, float camera_y);
+        void onTargetLost();
+    }
+
     public static class Face {
         public final int score;
         /* The rect has values from [-1000,-1000] (for top-left) to [1000,1000] (for bottom-right) for whatever is
@@ -504,6 +512,15 @@ public abstract class CameraController {
     // failure ("cannot find symbol") once compiled, since camera_controller in Preview.java is
     // typed as this base class, not CameraController2.
     public abstract void setAnalysisEnabled(boolean enabled);
+    // [REALCAMMI FORK 2026-10-08] Object tracking focus (see ObjectTracker.java). Only implemented in
+    // CameraController2; CameraController1 ignores all of these.
+    public abstract void setObjectTrackingEnabled(boolean enabled);
+    public abstract void setObjectTrackingCallback(ObjectTrackingCallback callback);
+    /** Starts following the object at (camera_x, camera_y); rotation_degrees is how far the camera
+     *  frame must be rotated clockwise to be upright (see ObjectTracker's class comment).
+     */
+    public abstract void startObjectTracking(float camera_x, float camera_y, int rotation_degrees);
+    public abstract void stopObjectTracking();
     // whether to take a burst of images, and if so, what type
     public enum BurstType {
         BURSTTYPE_NONE, // no burst

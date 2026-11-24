@@ -210,6 +210,45 @@ public class ImageUtils {
         return bitmap;
     }
 
+    /** [REALCAMMI FORK 2026-10-11] The rotation in degrees clockwise (0, 90, 180 or 270) that the EXIF orientation tag
+     *  of [data] asks for: 0 if the tag says "normal", and -1 if there is no tag (or it is undefined or can't be read).
+     *  (rotateForExif() below applies the same rotation to a Bitmap; Photo Sphere needs the angle itself to know how each
+     *  photo was held, and "normal" is a real answer - e.g. for a back camera with sensor orientation 90 it means the phone
+     *  was turned 270 degrees - which must not be confused with "no information".)
+     */
+    static int getExifRotation(byte [] data) {
+        InputStream inputStream = null;
+        try {
+            inputStream = new ByteArrayInputStream(data);
+            ExifInterface exif = new ExifInterface(inputStream);
+            switch( exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED) ) {
+                case ExifInterface.ORIENTATION_NORMAL:
+                    return 0;
+                case ExifInterface.ORIENTATION_ROTATE_90:
+                    return 90;
+                case ExifInterface.ORIENTATION_ROTATE_180:
+                    return 180;
+                case ExifInterface.ORIENTATION_ROTATE_270:
+                    return 270;
+                default:
+                    return -1; // no tag, or a flipped/transposed variant we don't use
+            }
+        }
+        catch(Throwable e) {
+            return -1;
+        }
+        finally {
+            if( inputStream != null ) {
+                try {
+                    inputStream.close();
+                }
+                catch(IOException e) {
+                    // nothing to do
+                }
+            }
+        }
+    }
+
     /** Rotates the supplied bitmap according to the orientation tag stored in the exif data. If no
      *  rotation is required, the input bitmap is returned. If rotation is required, the input
      *  bitmap is recycled.

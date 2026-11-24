@@ -582,6 +582,8 @@
     <string name="preference_auto_night_mode_summary">Ανεξάρτητο από το Αυτόματο HDR, την Αυτόματη Διόρθωση Έκθεσης και την Ανίχνευση Σκηνής. Στην τυπική λειτουργία, μεταβαίνει σε νυχτερινή λειτουργία με χαμηλό φωτισμό (φλας/χειροκίνητη εστίαση μη διαθέσιμα, πιο αργή λήψη). Απαιτεί υποστήριξη συσκευής.</string>
     <string name="preference_best_shot">Καλύτερη Λήψη</string>
     <string name="preference_best_shot_summary">Τραβάει 3 καρέ ανά πάτημα κλείστρου και κρατά το πιο ευκρινές. Χρήσιμο για κινούμενα αντικείμενα ή χαμηλό φωτισμό. Προσθέτει λίγο χρόνο λήψης. Δεν έχει επικυρωθεί ακόμη σε πραγματικό υλικό.</string>
+    <string name="preference_object_tracking">Εστίαση με παρακολούθηση αντικειμένου</string>
+    <string name="preference_object_tracking_summary">Διατηρεί την εστίαση στο αντικείμενο που αγγίξατε ενώ κινείται. Μόνο πίσω κάμερα. Δεν έχει επικυρωθεί ακόμη σε πραγματικό υλικό.</string>
     <string name="preference_burst_interval_0_5s">0,5δ</string>
     <string name="preference_burst_interval_10m">10λ</string>
     <string name="preference_burst_interval_10s">10δ</string>
@@ -804,6 +806,8 @@
     <string name="preference_opencv_sharpen_summary">Αυξάνει την ευκρίνεια των φωτογραφιών μετά τη λήψη χρησιμοποιώντας μάσκα όξυνσης. Βελτιώνει τη λεπτομέρεια χωρίς χρωματικές παρυφές.</string>
     <string name="preference_panorama_crop">Αυτόματη περικοπή πανοράματος</string>
     <string name="preference_panorama_crop_summary">Περικόπτει τις κυματιστές άκρες από πανοραμικές φωτογραφίες.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Το πανόραμα καταγράφει ολόκληρη τη σφαίρα 360° αντί για λωρίδα: ξεκινήστε οριζόντια και ακολουθήστε τον δείκτη γύρω, πάνω και κάτω. Κρατήστε το τηλέφωνο όρθιο. Πειραματικό.</string>
     <string name="preference_panorama_save">Αρχικές εικόνες πανοράματος</string>
     <string name="preference_panorama_save_all">Αποθήκευση αρχικών εικόνων</string>
     <string name="preference_panorama_save_all_plus_debug">Αποθήκευση αρχικών εικόνων και XML αποσφαλμάτωσης</string>

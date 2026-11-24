@@ -65,6 +65,13 @@
         android:summary="@string/preference_best_shot_summary"
         android:defaultValue="false"
         />
+
+	<CheckBoxPreference
+        android:key="preference_object_tracking"
+        android:title="@string/preference_object_tracking"
+        android:summary="@string/preference_object_tracking_summary"
+        android:defaultValue="false"
+        />
 		
 	<!-- CheckBoxPreference
         android:key="preference_depth_blur"
@@ -110,7 +117,7 @@
         android:key="preference_quality"
         android:title="@string/preference_quality"
         android:summary="@string/preference_quality_summary"
-        android:defaultValue="100"
+        android:defaultValue="90"
         />
 
     <ListPreference
@@ -268,6 +275,14 @@
         android:entries="@array/preference_panorama_crop_entries"
         android:entryValues="@array/preference_panorama_crop_values"
         android:defaultValue="preference_panorama_crop_on"
+        />
+
+    <!--  if we move this to another PreferenceGroup, we should update code to remove this Preference -->
+    <CheckBoxPreference
+        android:key="preference_panorama_sphere"
+        android:title="@string/preference_panorama_sphere"
+        android:summary="@string/preference_panorama_sphere_summary"
+        android:defaultValue="false"
         />
 
     <!--  if we move this to another PreferenceGroup, we should update code to remove this Preference -->

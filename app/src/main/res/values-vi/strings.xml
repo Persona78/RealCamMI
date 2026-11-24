@@ -865,6 +865,8 @@
     <string name="preference_auto_night_mode_summary">Độc lập với HDR Tự Động, Tự Động Điều Chỉnh Phơi Sáng và Nhận Diện Cảnh. Ở chế độ Tiêu chuẩn, chuyển sang chế độ Ban đêm khi ánh sáng yếu (đèn flash/lấy nét thủ công không khả dụng, chụp chậm hơn). Cần thiết bị hỗ trợ.</string>
     <string name="preference_best_shot">Ảnh Tốt Nhất</string>
     <string name="preference_best_shot_summary">Chụp 3 khung hình mỗi lần nhấn chụp và giữ lại ảnh nét nhất. Hữu ích cho đối tượng chuyển động hoặc ánh sáng yếu. Tăng nhẹ thời gian chụp. Chưa được xác thực trên phần cứng thực.</string>
+    <string name="preference_object_tracking">Lấy nét theo dõi vật thể</string>
+    <string name="preference_object_tracking_summary">Giữ nét vào vật thể đã chạm khi nó di chuyển. Chỉ camera sau. Chưa được kiểm chứng trên phần cứng thật.</string>
     <string name="preference_camera2_dummy_capture_hack">Bật sửa lỗi chụp giả HDR/expo</string>
     <string name="preference_camera2_dummy_capture_hack_summary">Hãy thử điều này nếu các ảnh HDR/expo ra cùng độ phơi sáng. Chỉ liên quan khi cũng bật chụp liên tiếp nhanh HDR/expo.</string>
     <string name="preference_camera_api">API Camera</string>
@@ -977,6 +979,8 @@
     <string name="preference_opencv_sharpen_summary">Làm nét ảnh sau khi chụp bằng Mặt Nạ Không Sắc Nét. Tăng cường chi tiết mà không viền màu.</string>
     <string name="preference_panorama_crop">Tự động cắt toàn cảnh</string>
     <string name="preference_panorama_crop_summary">Cắt các cạnh gợn sóng khỏi ảnh toàn cảnh.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Toàn cảnh chụp trọn quả cầu 360° thay vì một dải: bắt đầu thẳng ngang rồi theo dấu quanh, lên và xuống. Giữ điện thoại thẳng đứng. Thử nghiệm.</string>
     <string name="preference_panorama_save">Ảnh gốc toàn cảnh</string>
     <string name="preference_panorama_save_all">Lưu ảnh gốc</string>
     <string name="preference_panorama_save_all_plus_debug">Lưu ảnh gốc cộng XML gỡ lỗi</string>

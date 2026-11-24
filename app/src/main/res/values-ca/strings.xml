@@ -870,6 +870,8 @@
 
     <string name="preference_panorama_crop">Retall automàtic a Panorama</string>
     <string name="preference_panorama_crop_summary">En el mode panorama, si se suprimeixen o no les vores ondulades\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">El panorama captura l\'esfera completa de 360° en lloc d\'una franja: comença nivellat i segueix el marcador al voltant, amunt i avall. Subjecta el mòbil en vertical. Experimental.</string>
 
     <string name="panorama_info">Per fer una foto en mode panorama, posa el dispositiu en posició vertical i clica "fer una foto" per iniciar el panorama. Aleshores ves girant el dispositiu cap a la dreta o l\'esquerra fins posar el cercle blanc del centre sobre el punt blau. Després de la captura de cada imatge segueix fent girar el dispositiu per anar cobrint cada nou punt blau que hi aparegui.\n\nClica el botó de vist per desar el panorama o l\'aspa per cancel·lar-lo.\n\nTingues present que les imatges panoràmiques triguen una estona a processar-se i desar-se.</string>
 
@@ -1055,6 +1057,8 @@
     <string name="preference_auto_night_mode_summary">Independent de l\'HDR Automàtic, la Correcció d\'Exposició i la Detecció d\'Escena. En mode Estàndard, canvia a mode Nit amb poca llum (flaix/enfocament manual no disponibles, captura més lenta). Requereix compatibilitat del dispositiu.</string>
     <string name="preference_best_shot">Millor Foto</string>
     <string name="preference_best_shot_summary">Fa 3 fotogrames per disparada i conserva el més nítid. Útil per a subjectes en moviment o poca llum. Afegeix una mica de temps de captura. Encara no validat en maquinari real.</string>
+    <string name="preference_object_tracking">Enfocament amb seguiment d\'objecte</string>
+    <string name="preference_object_tracking_summary">Manté l\'enfocament a l\'objecte tocat mentre es mou. Només càmera posterior. Encara no validat en maquinari real.</string>
     <string name="preference_color_boost_blue_scale">Reforç de Color: Escala Blava</string>
     <string name="preference_color_boost_blue_scale_summary">Ajust al multiplicador del canal blau, sumat a 1 (p. ex., 0.09 = +9%% blau). Predeterminat 0.0 (sense canvis).</string>
     <string name="preference_color_boost_green_scale">Reforç de Color: Escala Verda</string>

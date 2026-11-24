@@ -861,6 +861,8 @@
 
     <string name="preference_panorama_crop">Panorama Auto-Crop</string>
     <string name="preference_panorama_crop_summary">Im Panorama Modus wellige Bereiche entfernen\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Das Panorama erfasst die komplette 360°-Kugel statt eines Streifens: Starte waagerecht und folge der Markierung rundherum, nach oben und unten. Halte das Handy hochkant. Experimentell.</string>
 
     <string name="panorama_info">Um ein Panoramabild aufzunehmen, halte das Gerät im Hochformat und klicke auf den Auslöser zum Start des Panoramas. Drehe dann das Gerät entweder nach links oder rechts, um den zentrierten weißen Kreis über den blauen Punkt zu bewegen. Nachdem jedes neue Bild aufgenommen wurde, drehe das Gerät weiter, um jeden neuen blauen Punkt, der nacheinander erscheint, abzudecken.\n\nKlicke auf das Häkchen-Symbol, um das Panorama zu speichern oder auf das Kreuz-Symbol, um abzubrechen.\n\nBeachte, dass die Verarbeitung und Speicherung von Panoramafotos Zeit in Anspruch nehmen kann.</string>
 
@@ -1014,6 +1016,8 @@
     <string name="preference_auto_night_mode_summary">Unabhängig von Auto-HDR, Automatischer Belichtungskorrektur und Szenenerkennung. Im Standardmodus wird bei wenig Licht zum Nachtmodus gewechselt (Blitz/manueller Fokus nicht verfügbar, langsamere Aufnahme). Erfordert Geräteunterstützung.</string>
     <string name="preference_best_shot">Bester Schuss</string>
     <string name="preference_best_shot_summary">Nimmt pro Auslöser 3 Bilder auf und behält das schärfste. Nützlich bei bewegten Motiven oder wenig Licht. Verlängert die Aufnahmezeit leicht. Noch nicht an echter Hardware validiert.</string>
+    <string name="preference_object_tracking">Objektverfolgung beim Fokussieren</string>
+    <string name="preference_object_tracking_summary">Hält den Fokus auf dem angetippten Objekt, auch wenn es sich bewegt. Nur Hauptkamera. Noch nicht auf echter Hardware validiert.</string>
     <string name="preference_camera2_dummy_capture_hack">Korrektur für HDR/Expo-Dummyaufnahme aktivieren</string>
     <string name="preference_camera2_dummy_capture_hack_summary">Probiere dies, wenn HDR/Expo-Aufnahmen mit derselben Belichtung herauskommen. Nur relevant, wenn schnelle HDR/Expo-Serie ebenfalls aktiviert ist.</string>
     <string name="preference_color_boost_blue_scale">Farbverstärkung: Blauskala</string>

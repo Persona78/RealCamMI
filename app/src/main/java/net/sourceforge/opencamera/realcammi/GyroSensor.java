@@ -243,6 +243,19 @@ public class GyroSensor implements SensorEventListener {
         return this.is_upright;
     }
 
+    /** [REALCAMMI FORK 2026-10-11] Copies into [out] the direction of "up" (the normalised
+     *  accelerometer reading at rest, which points away from gravity) as measured in the world
+     *  frame when recording started - the same frame as getRotationMatrix(). Used by the Photo
+     *  Sphere stitcher to keep the horizon level even if the device was tilted when recording
+     *  started. Returns false if no accelerometer reading has been received since startRecording().
+     */
+    public boolean getInitUpVector(float [] out) {
+        if( !has_init_accel )
+            return false;
+        System.arraycopy(initAccelVector, 0, out, 0, 3);
+        return true;
+    }
+
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }

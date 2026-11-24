@@ -655,6 +655,8 @@
     <string name="preference_auto_night_mode_summary">Незалежно від Авто HDR, Автоматичної Корекції Експозиції та Визначення Сцени. У стандартному режимі перемикається в нічний режим при слабкому освітленні (спалах/ручне фокусування недоступні, повільніша зйомка). Потребує підтримки пристрою.</string>
     <string name="preference_best_shot">Найкращий Кадр</string>
     <string name="preference_best_shot_summary">Робить 3 кадри за одне натискання затвора та зберігає найрізкіший. Корисно для рухомих об\'єктів або слабкого освітлення. Трохи збільшує час зйомки. Ще не перевірено на реальному обладнанні.</string>
+    <string name="preference_object_tracking">Фокус зі стеженням за об’єктом</string>
+    <string name="preference_object_tracking_summary">Утримує фокус на вибраному об’єкті, поки він рухається. Лише задня камера. Ще не перевірено на реальному пристрої.</string>
     <string name="preference_burst_interval_0_5s">0,5с</string>
     <string name="preference_calibrate_level_dialog">Розташуйте пристрій на рівній горизонтальній поверхні так, щоб він був рівним (у портретній чи альбомній орієнтації), а потім виберіть Калібрувати.\n\nНатисніть Скинути, щоб видалити калібрування пристрою.\n\nНатисніть назад, щоб скасувати.</string>
     <string name="preference_calibrate_level_summary">Калібрує акселерометр, щоб авто-вирівнювання та рівень на екрані працювали правильно.</string>
@@ -849,6 +851,8 @@
     <string name="preference_opencv_sharpen_summary">Підвищує різкість фото після зйомки за допомогою маски нерізкості. Покращує деталізацію без кольорових ореолів.</string>
     <string name="preference_panorama_crop">Автообрізка панорами</string>
     <string name="preference_panorama_crop_summary">Обрізає хвилясті краї панорамних фото.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Панорама знімає повну сферу 360° замість смуги: почніть рівно та слідуйте за маркером навколо, вгору і вниз. Тримайте телефон вертикально. Експериментально.</string>
     <string name="preference_panorama_save">Оригінальні зображення панорами</string>
     <string name="preference_panorama_save_all">Зберегти оригінальні зображення</string>
     <string name="preference_panorama_save_all_plus_debug">Зберегти оригінальні зображення та XML для налагодження</string>

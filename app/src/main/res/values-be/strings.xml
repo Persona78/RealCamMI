@@ -549,6 +549,8 @@
     <string name="preference_background_photo_saving_summary">Захоўвае фота ў фонавым патоку для больш хуткай працы.</string>
     <string name="preference_best_shot">Найлепшы Кадр</string>
     <string name="preference_best_shot_summary">Робіць 3 кадры за адно націсканне затвора і захоўвае самы рэзкі. Карысна для рухомых аб\'ектаў ці слабога асвятлення. Крыху павялічвае час здымкі. Яшчэ не правераны на рэальным абсталяванні.</string>
+    <string name="preference_object_tracking">Факус са сачэннем за аб’ектам</string>
+    <string name="preference_object_tracking_summary">Утрымлівае факус на выбраным аб’екце, пакуль ён рухаецца. Толькі задняя камера. Яшчэ не правярана на рэальнай прыладзе.</string>
     <string name="preference_burst_interval_0_5s">0,5с</string>
     <string name="preference_calibrate_level">Каліброўка вугла ўзроўню</string>
     <string name="preference_calibrate_level_calibrate">Каліброўка</string>
@@ -752,6 +754,8 @@
     <string name="preference_opencv_sharpen_summary">Павышае рэзкасць фота пасля здымкі з дапамогай маскі нярэзкасці. Паляпшае дэталізацыю без каляровых арэолаў.</string>
     <string name="preference_panorama_crop">Аўтаабрэзка панарамы</string>
     <string name="preference_panorama_crop_summary">Абразае хвалістыя краі панарамных фота.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Панарама здымае поўную сферу 360° замест паласы: пачніце роўна і сачыце за маркерам вакол, угору і ўніз. Трымайце тэлефон вертыкальна. Эксперыментальна.</string>
     <string name="preference_panorama_save">Арыгінальныя выявы панарамы</string>
     <string name="preference_panorama_save_all">Захаваць арыгінальныя выявы</string>
     <string name="preference_panorama_save_all_plus_debug">Захаваць арыгінальныя выявы і XML для адладкі</string>

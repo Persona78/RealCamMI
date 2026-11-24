@@ -552,6 +552,8 @@
     <string name="preference_background_photo_saving_summary">Daha hızlı çalışma için fotoğrafları arka plan iş parçacığında kaydeder.</string>
     <string name="preference_best_shot">En İyi Çekim</string>
     <string name="preference_best_shot_summary">Her deklanşör basışında 3 kare çeker ve en netini tutar. Hareket eden nesneler veya düşük ışık için kullanışlıdır. Çekim süresini biraz artırır. Henüz gerçek donanımda doğrulanmadı.</string>
+    <string name="preference_object_tracking">Nesne takibiyle odaklama</string>
+    <string name="preference_object_tracking_summary">Dokunulan nesne hareket ederken odağı onun üzerinde tutar. Yalnızca arka kamera. Henüz gerçek donanımda doğrulanmadı.</string>
     <string name="preference_burst_interval_0_5s">0,5sn</string>
     <string name="preference_calibrate_level">Seviye açısını kalibre et</string>
     <string name="preference_calibrate_level_calibrate">Kalibre et</string>
@@ -755,6 +757,8 @@
     <string name="preference_opencv_sharpen_summary">Unsharp Mask kullanarak çekimden sonra fotoğrafları netleştirir. Renk saçılması olmadan detayı iyileştirir.</string>
     <string name="preference_panorama_crop">Panorama otomatik kırpma</string>
     <string name="preference_panorama_crop_summary">Panorama fotoğraflarının dalgalı kenarlarını kırpar.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Panorama, şerit yerine 360° küreyi tamamen çeker: düz başlayın ve işareti çevrede, yukarı ve aşağı takip edin. Telefonu dik tutun. Deneysel.</string>
     <string name="preference_panorama_save">Panorama orijinal görüntüleri</string>
     <string name="preference_panorama_save_all">Orijinal görüntüleri kaydet</string>
     <string name="preference_panorama_save_all_plus_debug">Orijinal görüntüleri ve hata ayıklama XML\'ini kaydet</string>

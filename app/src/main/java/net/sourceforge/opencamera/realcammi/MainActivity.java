@@ -2608,6 +2608,7 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
                     //case "preference_expo_bracketing_n_images": // need to set up camera controller
                     //case "preference_expo_bracketing_stops": // need to set up camera controller
                 case "preference_panorama_crop":
+                case "preference_panorama_sphere": // [REALCAMMI FORK 2026-10-11] only read when a panorama starts
                     //case "preference_panorama_save": // we could probably whitelist this, but have not done so in case in future we allow RAW to be saved for the base images
                 case "preference_front_camera_mirror":
                 case "preference_exif_artist":

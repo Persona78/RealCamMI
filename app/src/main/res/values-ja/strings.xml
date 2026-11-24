@@ -807,6 +807,8 @@
 
     <string name="preference_panorama_crop">パノラマ 自動切り抜き</string>
     <string name="preference_panorama_crop_summary">パノラマ撮影時、波打っている端の部分を切り落とします\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">パノラマを帯状ではなく360°の全球で撮影します。水平に構えて開始し、マーカーに沿って周囲、上、下へ。スマホは縦持ちで。試験的機能です。</string>
 
     <string name="panorama_info">パノラマ撮影をする場合、端末を縦に構えて撮影ボタンを押します。そして白い円が青い点と重なるように端末を左または右に動かします。新しく撮影されるたび青い点と重なるよう端末を回転させ続けます。\n\n保存するにはチェックマーク、キャンセルするには×マークを押します。\n\n注意:パノラマ撮影は処理と保存に時間がかかります。</string>
 
@@ -934,6 +936,8 @@
     <string name="preference_background_photo_saving_summary">動作を高速化するため、バックグラウンドスレッドで写真を保存します。</string>
     <string name="preference_best_shot">ベストショット</string>
     <string name="preference_best_shot_summary">シャッターを押すたびに3コマ撮影し、最も鮮明な1枚を保持します。動く被写体や暗所での撮影に便利です。撮影時間がわずかに増加します。実機での検証はまだ行われていません。</string>
+    <string name="preference_object_tracking">被写体追尾フォーカス</string>
+    <string name="preference_object_tracking_summary">タップした被写体が動いても、ピントと測光を追従させます。背面カメラのみ。実機では未検証です。</string>
     <string name="preference_camera2_dummy_capture_hack">ダミー撮影HDR/expo修正を有効にする</string>
     <string name="preference_camera2_dummy_capture_hack_summary">HDR/expoの撮影が同じ露出になる場合はこれを試してください。高速HDR/expoも有効な場合のみ関係します。</string>
     <string name="preference_color_boost_blue_scale">カラーブースト：青スケール</string>

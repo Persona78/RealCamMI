@@ -822,6 +822,14 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
                     this.focus_area_time = System.currentTimeMillis();
                     this.focus_camera_x = focus_x;
                     this.focus_camera_y = focus_y;
+                    // [REALCAMMI FORK 2026-10-08] Object tracking focus: follow the tapped object.
+                    // Same rotation calculateCameraToPreviewMatrix() uses for Camera2: how far the
+                    // camera frame must turn clockwise to be upright on the display.
+                    if( using_android_l && applicationInterface instanceof MyApplicationInterface
+                            && ((MyApplicationInterface) applicationInterface).getObjectTrackingPref() ) {
+                        int tracking_rotation = (camera_controller.getCameraOrientation() - getDisplayRotationDegrees(false) + 360) % 360;
+                        camera_controller.startObjectTracking(focus_x, focus_y, tracking_rotation);
+                    }
                 }
                 else {
                     if( MyDebug.LOG )
@@ -1003,6 +1011,7 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
                 Log.d(TAG, "camera not opened!");
             return;
         }
+        camera_controller.stopObjectTracking(); // [REALCAMMI FORK 2026-10-08] no focus area, nothing to follow
         // don't cancelAutoFocus() here, otherwise we get sluggish zoom behaviour on Camera2 API
         if( !camera_controller.isCameraExtension() ) {
             // if using camera extensions, we could never have set focus and metering in the first place
@@ -2346,6 +2355,36 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
                 || ((MyApplicationInterface) applicationInterface).getAutoExposureCorrectionPref()
                 || ((MyApplicationInterface) applicationInterface).getAutoNightModePref()
                 || ((MyApplicationInterface) applicationInterface).getAISceneDetectionPref() ) );
+        // [REALCAMMI FORK 2026-10-08] Object tracking focus: also needs the analysis reader (a bigger
+        // frame - see CameraController2.createAnalysisImageReader()). The callback moves the focus and
+        // metering area to the tracked object.
+        camera_controller.setObjectTrackingEnabled( applicationInterface instanceof MyApplicationInterface
+                && ((MyApplicationInterface) applicationInterface).getObjectTrackingPref() );
+        camera_controller.setObjectTrackingCallback(new CameraController.ObjectTrackingCallback() {
+            @Override
+            public void onTargetMoved(float camera_x, float camera_y) {
+                // Ignore if the user cleared the focus area meanwhile, or a photo is being taken
+                // (don't disturb the capture), or the camera is gone / in an extension session.
+                if( camera_controller == null || !has_focus_area || isTakingPhotoOrOnTimer()
+                        || camera_controller.isCameraExtension() ) {
+                    return;
+                }
+                ArrayList<CameraController.Area> areas = getAreas(camera_x, camera_y);
+                if( areas != null && camera_controller.setFocusAndMeteringArea(areas) ) {
+                    // moves the on-screen focus marker too. focus_area_time is deliberately NOT
+                    // updated: it drives the double-tap-to-clear logic in handleSingleTouch().
+                    focus_camera_x = camera_x;
+                    focus_camera_y = camera_y;
+                }
+            }
+
+            @Override
+            public void onTargetLost() {
+                // keep the last focus area as it is: the user can tap again, or double-tap to clear
+                if( MyDebug.LOG )
+                    Log.d(TAG, "object tracking: target lost");
+            }
+        });
         // [REALCAMMI FORK] Scene category callback: always active now (not just MyDebug.LOG),
         // since Auto Exposure Correction needs to react live to OVEREXPOSED changes. Debug toast
         // still gated behind MyDebug.LOG as before.

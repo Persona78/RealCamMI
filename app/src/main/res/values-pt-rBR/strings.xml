@@ -820,6 +820,8 @@
     <string name="failed_to_process_panorama">Falha ao criar imagem de Panorama</string>
     <string name="preference_panorama_crop">Recorte automático do panorama</string>
     <string name="preference_panorama_crop_summary">Recorta as margens onduladas das fotos de panorama.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">O panorama captura a esfera completa de 360° em vez de uma faixa: comece nivelado e siga o marcador ao redor, para cima e para baixo. Segure o celular na vertical. Experimental.</string>
     <string name="panorama_info">Para tirar uma foto de panorama, segura o dispositivo em retrato e toque para tirar a primeira foto e iniciar o panorama. Depois roda o dispositivo para a esquerda ou direita para colocar o círculo branco centrado sobre o ponto azul. Após cada nova imagem capturada, continua a rodar para cobrir cada novo ponto azul que surgir.\n\nToque no ícone de confirmação para salvar o panorama, ou no X para cancelar.\n\nAs fotos de panorama podem demorar a processar e salvar.</string>
     <string name="preference_panorama_save">Imagens originais do panorama</string>
     <string name="preference_panorama_save_summary">Salva também as imagens originais no modo panorama (mais lento), com um arquivo XML de depuração opcional.\n%s</string>
@@ -981,6 +983,8 @@
     <string name="preference_ai_scene_detection">Deteção de Cena</string>
     <string name="preference_ai_scene_detection_summary">No modo Padrão, a IA avalia a foto e calibra a imagem automaticamente.</string>
     <string name="preference_best_shot_summary">Tira 3 fotogramas por disparo e salva o mais nítido. Útil para sujeitos em movimento ou pouca luz. Acrescenta um pouco de tempo de captura. Ainda não validado em hardware real.</string>
+    <string name="preference_object_tracking">Foco com rastreamento de objeto</string>
+    <string name="preference_object_tracking_summary">Mantém o foco no objeto tocado enquanto ele se move. Só câmera traseira. Ainda não validado em hardware real.</string>
     <string name="preference_save_preshots">Salvar fotos de pré-visualização</string>
     <string name="preference_save_preshots_summary">Salva um vídeo curto dos momentos antes de cada foto. Não suportado nos modos expo, bracketing de foco ou panorama.\n%s</string>
     <string name="telephoto">Teleobjetiva</string>

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 
@@ -141,6 +142,15 @@ public class ImageSaver extends Thread {
         boolean panorama_dir_left_to_right; // used for panorama
         float camera_view_angle_x; // used for panorama
         float camera_view_angle_y; // used for panorama
+        // [REALCAMMI FORK 2026-10-11] Photo Sphere (360 x 180 degree panorama), set by
+        // MyApplicationInterface.finishPanorama(): panorama_sphere selects SphereStitcher instead of
+        // the strip PanoramaProcessor; panorama_up_vector is the gravity-up direction in the gyro
+        // world frame when recording started (null if unknown), used to level the horizon.
+        boolean panorama_sphere;
+        float [] panorama_up_vector;
+        int camera_orientation; // sensor orientation of the camera (degrees), to read how each photo was held from its EXIF
+        float panorama_start_heading = Float.NaN; // compass heading (degrees) the camera faced for the first photo, NaN if unknown
+        SphereStitcher.Layout sphere_layout; // set by createPhotoSphere(): where the saved image sits inside the whole sphere
         // [REALCAMMI FORK] corrected 35mm-equivalent focal length, computed from actual sensor
         // characteristics; 0 means "not available", so ExifHandler falls back to the device's
         // own (potentially inaccurate) HAL-reported value. See setExif() in ExifHandler.java.
@@ -1698,6 +1708,34 @@ public class ImageSaver extends Thread {
 
             long time_s = System.currentTimeMillis();
 
+            if( request.panorama_sphere ) {
+                // [REALCAMMI FORK 2026-10-11] Photo Sphere: the strip PanoramaProcessor below only handles one
+                // horizontal row, so a sphere has its own stitcher. It decodes the photos one at a time (a
+                // sphere has ~45 of them, far more than fit in memory at full resolution).
+                Bitmap sphere = null;
+                try {
+                    sphere = createPhotoSphere(request);
+                }
+                catch(Throwable t) {
+                    MyDebug.logStackTrace(TAG, "failed to create photo sphere", t);
+                }
+                System.gc();
+                main_activity.savingImage(false);
+                main_activity.getPreview().stopProcessingTimerToast();
+                if( sphere == null ) {
+                    main_activity.getPreview().showToast(null, R.string.failed_to_process_panorama);
+                    return false;
+                }
+                if( MyDebug.LOG )
+                    Log.d(TAG, "photo sphere performance: total time: " + (System.currentTimeMillis() - time_s));
+                success = saveSingleImageNow(request, request.jpeg_images.get(0), sphere, pano_suffix, true, true, true, true);
+                if( MyDebug.LOG && !success )
+                    Log.e(TAG, "saveSingleImageNow failed for photo sphere image");
+                sphere.recycle();
+                System.gc();
+                return success;
+            }
+
             if( MyDebug.LOG )
                 Log.d(TAG, "panorama_dir_left_to_right: " + request.panorama_dir_left_to_right);
             if( !request.panorama_dir_left_to_right ) {
@@ -1781,6 +1819,177 @@ public class ImageSaver extends Thread {
         }
 
         return success;
+    }
+
+    /** [REALCAMMI FORK 2026-10-11] Builds the equirectangular Photo Sphere from the photos in [request]: only the part
+     *  of the sphere that was photographed (request.sphere_layout says where it sits inside the whole sphere, for the
+     *  GPano "cropped area"), at the highest resolution the memory allows (up to 6144 pixels for the whole 360 degrees).
+     *  The photos are decoded on demand by PhotoSphereSource, never all at once.
+     *  Returns null if it can't be made (too few photos, no gyro data...).
+     */
+    private Bitmap createPhotoSphere(Request request) {
+        final int n = request.jpeg_images.size();
+        if( n < 4 || request.gyro_rotation_matrix == null || request.gyro_rotation_matrix.size() != n ) {
+            Log.e(TAG, "photo sphere: not enough photos or no gyro data: " + n);
+            return null;
+        }
+        // fields of view along the camera's short side (angle_y) and long side (angle_x)
+        final float angle_x = request.camera_view_angle_x;
+        final float angle_y = request.camera_view_angle_y;
+        if( !(angle_x > 5.0f && angle_x < 170.0f && angle_y > 5.0f && angle_y < 170.0f) ) {
+            Log.e(TAG, "photo sphere: invalid field of view: " + angle_x + ", " + angle_y);
+            return null;
+        }
+        // [REALCAMMI FORK 2026-10-31] The whole 360 degree sphere is at most 8192 pixels wide - the size Google recommends for
+        // photo spheres. A partial sphere used to be given a "whole sphere" of up to 16000 pixels (so that the photographed part
+        // kept the photos' full resolution), and in Google Photos' 360 view such a photo looked blurred; the real reason is not
+        // known, so the size is kept within the usual limits (see the README).
+        final int max_sphere_width = 8192;
+        final long max_memory = Runtime.getRuntime().maxMemory();
+        // While rendering, only the photos the current band of the output reaches are in memory (up to ~28 near the poles, fewer
+        // for a partial sphere): give them a quarter of the heap
+        final long budget_pixels = max_memory / 4 / (3L * Math.min(n, 28));
+        // The rendered rectangle is a Bitmap (4 bytes per pixel): no more than ~16 megapixels, and less if the heap is small
+        final long region_budget_pixels = Math.min(16000000L, max_memory / 20);
+        PhotoSphereSource source = new PhotoSphereSource(request, angle_x, angle_y, budget_pixels, region_budget_pixels, max_sphere_width);
+        SphereStitcher.Prepared prepared = SphereStitcher.prepare(source, max_sphere_width, request.panorama_up_vector, true);
+        final SphereStitcher.Layout layout = prepared.layout();
+        if( MyDebug.LOG )
+            Log.d(TAG, "photo sphere: whole sphere " + layout.full_w + "x" + layout.full_h + ", photographed part " + layout.w + "x" + layout.h
+                    + " at " + layout.x + "," + layout.y + ", complete: " + layout.complete + ", center yaw " + Math.toDegrees(layout.center_yaw));
+        final Bitmap sphere = Bitmap.createBitmap(layout.w, layout.h, Bitmap.Config.ARGB_8888);
+        prepared.render((y0, n_rows, argb) -> sphere.setPixels(argb, 0, layout.w, 0, y0, layout.w, n_rows));
+        request.sphere_layout = layout;
+        return sphere;
+    }
+
+    /** [REALCAMMI FORK 2026-10-11] Hands the photos of a Photo Sphere to SphereStitcher one at a time, decoded at a
+     *  working resolution that is the same for all of them (same focal length in pixels) and as high as the output width
+     *  limit, the photos' own resolution and the memory budget allow. How each photo was held (upright, sideways, upside
+     *  down - it can differ from photo to photo) is worked out here from its EXIF rotation, with the photo's shape and
+     *  gravity as a fallback, and applied to its gyro rotation.
+     */
+    private static class PhotoSphereSource implements SphereStitcher.FrameSource {
+        private final List<byte []> jpegs;
+        private final int n;
+        private final float [][] rotation; // device -> world, converted to the photo's own axes
+        private final float [] fov; // across the photo's width, degrees
+        private final int [] target_w, target_h; // working resolution (after EXIF rotation)
+        private final int [] sample; // BitmapFactory sample size to decode with before scaling to the working resolution
+
+        PhotoSphereSource(Request request, float angle_x, float angle_y, long budget_pixels, long region_budget_pixels, int max_sphere_width) {
+            jpegs = request.jpeg_images;
+            n = jpegs.size();
+            rotation = new float[n][];
+            fov = new float[n];
+            target_w = new int[n];
+            target_h = new int[n];
+            sample = new int[n];
+            final int [] full_w = new int[n];
+            final int [] full_h = new int[n];
+            final double [] full_focal = new double[n];
+            for(int i=0;i<n;i++) {
+                byte [] jpeg = jpegs.get(i);
+                int exif_rotation = ImageUtils.getExifRotation(jpeg);
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, bounds);
+                if( bounds.outWidth <= 0 || bounds.outHeight <= 0 )
+                    throw new IllegalStateException("photo sphere: can't read photo " + i);
+                // a tiny decode tells whether the photo is wider than tall once the EXIF rotation is applied
+                BitmapFactory.Options tiny_options = new BitmapFactory.Options();
+                tiny_options.inSampleSize = 8;
+                Bitmap tiny = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, tiny_options);
+                if( tiny == null )
+                    throw new IllegalStateException("photo sphere: can't decode photo " + i);
+                tiny = ImageUtils.rotateForExif(tiny, jpeg);
+                boolean landscape_photo = tiny.getWidth() > tiny.getHeight();
+                tiny.recycle();
+
+                // How was the phone held for THIS photo? The phone's orientation sensor switches between upright and
+                // sideways as the phone is turned (a lot more so when it is tilted up or down, as for a sphere), so every
+                // photo can differ. The EXIF rotation says how (the camera's sensor orientation is needed to read it); if
+                // there is no usable tag (e.g. the camera rotated the pixels itself) the photo's shape says upright or
+                // sideways and gravity, as seen from this photo's orientation, which way up.
+                int roll = SphereStitcher.rollFromExif(exif_rotation, request.camera_orientation);
+                if( roll >= 0 && ( roll % 2 == 1 ) != landscape_photo )
+                    roll = -1; // the tag and the photo's shape disagree: don't trust the tag
+                if( roll < 0 )
+                    roll = SphereStitcher.rollFromGravity(request.gyro_rotation_matrix.get(i), request.panorama_up_vector, landscape_photo);
+                rotation[i] = SphereStitcher.applyRoll(request.gyro_rotation_matrix.get(i), roll);
+                // upright, the camera's short side spans the photo's width; sideways, its long side does
+                fov[i] = landscape_photo ? angle_x : angle_y;
+                int long_side = Math.max(bounds.outWidth, bounds.outHeight);
+                int short_side = Math.min(bounds.outWidth, bounds.outHeight);
+                full_w[i] = landscape_photo ? long_side : short_side;
+                full_h[i] = landscape_photo ? short_side : long_side;
+                full_focal[i] = SphereStitcher.focalLength(full_w[i], fov[i]);
+                if( MyDebug.LOG )
+                    Log.d(TAG, "photo sphere: photo " + i + ": exif rotation " + exif_rotation + ", landscape " + landscape_photo + ", roll " + roll + ", " + full_w[i] + "x" + full_h[i] + ", fov " + fov[i]);
+            }
+
+            // One working scale for all the photos, as a focal length in pixels: no more than the output width limit
+            // allows, than the photos themselves have, than the memory budget per photo allows, or than the rendered
+            // rectangle may have. That last one depends on how much of the sphere was photographed, which is worked out
+            // from the placement of the photos alone: a small partial sphere keeps the photos' full resolution, a
+            // complete one is scaled down to fit (the whole sphere is 2 pi f wide and pi f tall).
+            double [] coverage = SphereStitcher.estimateCoverageFractions(rotation, full_w, full_h, fov, request.panorama_up_vector);
+            double region_focal = Math.sqrt(region_budget_pixels / (2.0 * Math.PI * Math.PI * Math.max(0.05, coverage[0]) * Math.max(0.05, coverage[1])));
+            if( MyDebug.LOG )
+                Log.d(TAG, "photo sphere: estimated rendered rectangle " + coverage[0] + " x " + coverage[1] + " of the whole sphere");
+            double target_focal = Math.min(max_sphere_width / (2.0 * Math.PI), region_focal);
+            for(int i=0;i<n;i++) {
+                target_focal = Math.min(target_focal, full_focal[i]);
+                double budget_scale = Math.sqrt((double) budget_pixels / ((double) full_w[i] * (double) full_h[i]));
+                target_focal = Math.min(target_focal, full_focal[i] * budget_scale);
+            }
+            for(int i=0;i<n;i++) {
+                double scale = target_focal / full_focal[i];
+                target_w[i] = Math.max(16, (int) Math.round(full_w[i] * scale));
+                target_h[i] = Math.max(16, (int) Math.round(full_h[i] * scale));
+                int s = 1;
+                while( s < 8 && 1.0 / scale >= 2.0 * s )
+                    s *= 2; // largest power of two not above 1/scale: decode at least as large as the working resolution
+                sample[i] = s;
+            }
+            if( MyDebug.LOG )
+                Log.d(TAG, "photo sphere: working resolution of photo 0: " + target_w[0] + "x" + target_h[0] + " (full " + full_w[0] + "x" + full_h[0] + "), sample size " + sample[0] + ", budget pixels " + budget_pixels);
+        }
+
+        @Override
+        public int size() {
+            return n;
+        }
+
+        @Override
+        public SphereStitcher.Frame load(int i) {
+            byte [] jpeg = jpegs.get(i);
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample[i];
+            Bitmap bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, options);
+            if( bitmap == null )
+                throw new IllegalStateException("photo sphere: can't decode photo " + i);
+            bitmap = ImageUtils.rotateForExif(bitmap, jpeg);
+            if( bitmap.getWidth() != target_w[i] || bitmap.getHeight() != target_h[i] ) {
+                Bitmap scaled = Bitmap.createScaledBitmap(bitmap, target_w[i], target_h[i], true);
+                if( scaled != bitmap )
+                    bitmap.recycle();
+                bitmap = scaled;
+            }
+            int w = bitmap.getWidth();
+            int h = bitmap.getHeight();
+            int [] pixels = new int[w * h];
+            bitmap.getPixels(pixels, 0, w, 0, 0, w, h);
+            bitmap.recycle();
+            byte [] rgb = new byte[w * h * 3];
+            for(int k=0;k<pixels.length;k++) {
+                int p = pixels[k];
+                rgb[k*3] = (byte) (p >> 16);
+                rgb[k*3+1] = (byte) (p >> 8);
+                rgb[k*3+2] = (byte) p;
+            }
+            return new SphereStitcher.Frame(w, h, rgb, rotation[i], fov[i]);
+        }
     }
 
     /** Alternative to android.util.Range&lt;Integer&gt;, since that is not mocked so can't be used
@@ -2103,7 +2312,7 @@ public class ImageSaver extends Thread {
                         Bitmap.CompressFormat compress_format = getBitmapCompressFormat(request.image_format);
                         if( request.process_type == Request.ProcessType.PANORAMA && compress_format == Bitmap.CompressFormat.JPEG ) {
                             // panorama xmp only supported for JPEG format
-                            savePanoramaBitmap(bitmap, compress_format, request.image_quality, request.jpeg_images.size(), outputStream);
+                            savePanoramaBitmap(bitmap, compress_format, request.image_quality, request.jpeg_images.size(), request.sphere_layout, request.panorama_start_heading, outputStream);
                         }
                         else {
                             bitmap.compress(compress_format, request.image_quality, outputStream);
@@ -2340,7 +2549,65 @@ public class ImageSaver extends Thread {
         return success;
     }
 
-    private void savePanoramaBitmap(Bitmap bitmap, Bitmap.CompressFormat compress_format, int quality, int n_pics, OutputStream outputStream) throws IOException {
+    /** [REALCAMMI FORK 2026-10-18] The XMP for a Photo Sphere, in the form Google documents for GPano (see
+     *  https://developers.google.com/streetview/spherical-metadata): the required properties describing where this
+     *  (possibly partial) image sits inside the whole 360 x 180 degree sphere, plus the optional ones.
+     *  Heading: PoseHeadingDegrees is the compass heading of the middle of the image - the first photo's compass heading
+     *  plus the yaw of the middle of the photographed part (yaw to the right is a clockwise change of heading); if there was
+     *  no compass the image's middle is simply called north (0), which is still consistent. InitialViewHeadingDegrees is
+     *  set to the same, so a viewer opens in the middle of what was photographed (it is a real-world heading, not relative
+     *  to the image) and InitialViewPitchDegrees to the vertical middle of the photographed part.
+     */
+    private static String buildSphereXmp(SphereStitcher.Layout layout, int width, int height, float start_heading, int n_photos) {
+        double heading = ( Float.isNaN(start_heading) ? 0.0 : start_heading ) + Math.toDegrees(layout.center_yaw);
+        heading = heading % 360.0;
+        if( heading < 0.0 )
+            heading += 360.0;
+        // pitch of the vertical middle of the photographed part, in degrees above the horizon
+        double pitch = (0.5 - (layout.y + layout.h * 0.5) / layout.full_h) * 180.0;
+        // initial horizontal field of view: a typical 75 degrees, or less for a narrow partial sphere
+        double coverage_degrees = 360.0 * layout.w / layout.full_w;
+        double initial_fov = Math.min(75.0, Math.max(30.0, 0.9 * coverage_degrees));
+        StringBuilder sb = new StringBuilder();
+        sb.append("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n");
+        sb.append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"RealCamMI\">\n");
+        sb.append(" <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n");
+        sb.append("  <rdf:Description rdf:about=\"\" xmlns:GPano=\"http://ns.google.com/photos/1.0/panorama/\">\n");
+        sphereXmpElement(sb, "UsePanoramaViewer", "True");
+        sphereXmpElement(sb, "CaptureSoftware", "RealCamMI");
+        sphereXmpElement(sb, "StitchingSoftware", "RealCamMI");
+        sphereXmpElement(sb, "ProjectionType", "equirectangular");
+        sphereXmpElement(sb, "PoseHeadingDegrees", String.format(Locale.US, "%.1f", heading));
+        sphereXmpElement(sb, "InitialViewHeadingDegrees", String.format(Locale.US, "%.1f", heading));
+        sphereXmpElement(sb, "InitialViewPitchDegrees", String.format(Locale.US, "%.1f", pitch));
+        sphereXmpElement(sb, "InitialViewRollDegrees", "0.0");
+        sphereXmpElement(sb, "InitialHorizontalFOVDegrees", String.format(Locale.US, "%.1f", initial_fov));
+        sphereXmpElement(sb, "CroppedAreaLeftPixels", String.valueOf(layout.x));
+        sphereXmpElement(sb, "CroppedAreaTopPixels", String.valueOf(layout.y));
+        sphereXmpElement(sb, "CroppedAreaImageWidthPixels", String.valueOf(width));
+        sphereXmpElement(sb, "CroppedAreaImageHeightPixels", String.valueOf(height));
+        sphereXmpElement(sb, "FullPanoWidthPixels", String.valueOf(layout.full_w));
+        sphereXmpElement(sb, "FullPanoHeightPixels", String.valueOf(layout.full_h));
+        sphereXmpElement(sb, "SourcePhotosCount", String.valueOf(n_photos));
+        sphereXmpElement(sb, "ExposureLockUsed", "False");
+        sb.append("  </rdf:Description>\n");
+        sb.append(" </rdf:RDF>\n");
+        sb.append("</x:xmpmeta>\n");
+        sb.append("<?xpacket end=\"w\"?>");
+        return sb.toString();
+    }
+
+    private static void sphereXmpElement(StringBuilder sb, String name, String value) {
+        sb.append("   <GPano:").append(name).append(">").append(value).append("</GPano:").append(name).append(">\n");
+    }
+
+    /** @param sphere_layout [REALCAMMI FORK 2026-10-11] Null for a normal (strip) panorama. For a Photo Sphere, where the
+     *                       bitmap (the photographed part) sits inside the whole 360 x 180 degree sphere: the GPano "cropped
+     *                       area", which for a partial sphere is smaller than the whole.
+     *  @param sphere_start_heading [REALCAMMI FORK 2026-10-11] Photo Sphere only: compass heading in degrees the camera
+     *                       faced for the first photo, NaN if unknown (then PoseHeadingDegrees is left out).
+     */
+    private void savePanoramaBitmap(Bitmap bitmap, Bitmap.CompressFormat compress_format, int quality, int n_pics, SphereStitcher.Layout sphere_layout, float sphere_start_heading, OutputStream outputStream) throws IOException {
         // need to write to a temporary stream, so we can insert XMP tags
         ByteArrayOutputStream jpegStream = new ByteArrayOutputStream();
         bitmap.compress(compress_format, quality, jpegStream);
@@ -2357,26 +2624,39 @@ public class ImageSaver extends Thread {
         int width = bitmap.getWidth();
         int height = bitmap.getHeight();
 
-        // see code in MyApplicationInterface.setNextPanoramaPoint()
-        float camera_angle_y = main_activity.getPreview().getViewAngleY(false); // angle spanned by one image
-        float angle_per_pic = camera_angle_y / MyApplicationInterface.getPanoramaPicsPerScreen(); // extra angle per extra pic
-        float total_angle = camera_angle_y + angle_per_pic * (n_pics-1);
-        float n_pics_for_360 = 360.0f/total_angle;
-        int full_width = (int)(width * n_pics_for_360 + 0.5f);
+        int full_width, full_height, cropped_left, cropped_top;
+        if( sphere_layout != null ) {
+            // [REALCAMMI FORK 2026-10-11] Photo Sphere: the bitmap is the photographed part of the whole sphere
+            full_width = sphere_layout.full_w;
+            full_height = sphere_layout.full_h;
+            cropped_left = sphere_layout.x;
+            cropped_top = sphere_layout.y;
+        }
+        else {
+            // see code in MyApplicationInterface.setNextPanoramaPoint()
+            float camera_angle_y = main_activity.getPreview().getViewAngleY(false); // angle spanned by one image
+            float angle_per_pic = camera_angle_y / MyApplicationInterface.getPanoramaPicsPerScreen(); // extra angle per extra pic
+            float total_angle = camera_angle_y + angle_per_pic * (n_pics-1);
+            float n_pics_for_360 = 360.0f/total_angle;
+            full_width = (int)(width * n_pics_for_360 + 0.5f);
 
-        //int full_height = (int)(height * n_pics_for_360 * 0.5f + 0.5f);
-        //float camera_angle_x = main_activity.getPreview().getViewAngleX(false); // angle spanned by one image
-        //int full_height = (int)(height * (180.0f/camera_angle_x) + 0.5f);
-        int full_height = full_width/2; // full resolution is 360x180 degrees, and don't want to preserve aspect ratio
-        full_height = Math.max(full_height, height); // just in case!
+            //int full_height = (int)(height * n_pics_for_360 * 0.5f + 0.5f);
+            //float camera_angle_x = main_activity.getPreview().getViewAngleX(false); // angle spanned by one image
+            //int full_height = (int)(height * (180.0f/camera_angle_x) + 0.5f);
+            full_height = full_width/2; // full resolution is 360x180 degrees, and don't want to preserve aspect ratio
+            full_height = Math.max(full_height, height); // just in case!
 
-        int cropped_left = (full_width - width)/2;
-        int cropped_top = (full_height - height)/2;
+            cropped_left = (full_width - width)/2;
+            cropped_top = (full_height - height)/2;
+
+            if( MyDebug.LOG ) {
+                Log.d(TAG, "camera_angle_y: " + camera_angle_y);
+                Log.d(TAG, "angle_per_pic: " + angle_per_pic);
+                Log.d(TAG, "total_angle: " + total_angle);
+                Log.d(TAG, "n_pics_for_360: " + n_pics_for_360);
+            }
+        }
         if( MyDebug.LOG ) {
-            Log.d(TAG, "camera_angle_y: " + camera_angle_y);
-            Log.d(TAG, "angle_per_pic: " + angle_per_pic);
-            Log.d(TAG, "total_angle: " + total_angle);
-            Log.d(TAG, "n_pics_for_360: " + n_pics_for_360);
             Log.d(TAG, "width: " + width);
             Log.d(TAG, "full_width: " + full_width);
             Log.d(TAG, "height: " + height);
@@ -2385,7 +2665,15 @@ public class ImageSaver extends Thread {
             Log.d(TAG, "cropped_top: " + cropped_top);
         }
 
-        String xmp =
+        String xmp;
+        if( sphere_layout != null ) {
+            // [REALCAMMI FORK 2026-10-18] Photo Sphere: the format Google documents for GPano (elements inside an
+            // rdf:Description with rdf:about, wrapped in an xpacket), which every viewer reads - the attribute form used
+            // for the strip below is valid RDF too, but some galleries only look for the element form.
+            xmp = buildSphereXmp(sphere_layout, width, height, sphere_start_heading, n_pics);
+        }
+        else {
+            xmp =
                 "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">" +
                         " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
                         "  <rdf:Description xmlns:GPano=\"http://ns.google.com/photos/1.0/panorama/\"" +
@@ -2399,25 +2687,44 @@ public class ImageSaver extends Thread {
                         "/>" +
                         " </rdf:RDF>" +
                         "</x:xmpmeta>";
+        }
 
         String xmpPacket = "http://ns.adobe.com/xap/1.0/\u0000" + xmp;
 
-        byte [] xmpBytes = xmpPacket.getBytes(StandardCharsets.UTF_8);
-        int segmentLength = xmpBytes.length + 2;
+        writeJpegWithXmp(outputStream, jpegData, xmpPacket.getBytes(StandardCharsets.UTF_8), sphere_layout != null);
+    }
+
+    /** Writes [jpegData] to [outputStream] with an XMP APP1 segment ([xmp_segment_data] is "http://ns.adobe.com/xap/1.0/\0"
+     *  followed by the XMP) inserted near the start.
+     *  @param after_jfif [REALCAMMI FORK 2026-10-18] If true and the JPEG starts with a JFIF (APP0) segment, as what
+     *                    Bitmap.compress() writes does, the XMP goes after it, as the JFIF specification wants the APP0
+     *                    segment to be the first one. If false (the strip panorama, as upstream) it goes right after SOI.
+     */
+    static void writeJpegWithXmp(OutputStream outputStream, byte [] jpegData, byte [] xmp_segment_data, boolean after_jfif) throws IOException {
+        int segmentLength = xmp_segment_data.length + 2;
 
         // jpeg header
         outputStream.write(0xFF);
         outputStream.write(0xD8);
+
+        int rest_start = 2; // where the rest of the JPEG data starts (after the original SOI, and the APP0 if kept first)
+        if( after_jfif && jpegData.length > 6 && (jpegData[2] & 0xFF) == 0xFF && (jpegData[3] & 0xFF) == 0xE0 ) {
+            int app0_length = ((jpegData[4] & 0xFF) << 8) | (jpegData[5] & 0xFF); // includes the 2 length bytes
+            if( 2 + 2 + app0_length <= jpegData.length ) {
+                outputStream.write(jpegData, 2, 2 + app0_length); // marker (2 bytes) + length bytes + data
+                rest_start = 2 + 2 + app0_length;
+            }
+        }
 
         // XMP segment
         outputStream.write(0xFF);
         outputStream.write(0xE1); // APP1
         outputStream.write((segmentLength >> 8) & 0xFF);
         outputStream.write(segmentLength & 0xFF);
-        outputStream.write(xmpBytes);
+        outputStream.write(xmp_segment_data);
 
-        // rest of JPEG data (skip original SOI)
-        outputStream.write(jpegData, 2, jpegData.length - 2);
+        // rest of JPEG data
+        outputStream.write(jpegData, rest_start, jpegData.length - rest_start);
     }
 
     private void broadcastSAFFile(Uri saveUri, boolean set_last_scanned, boolean hasnoexifdatetime, boolean image_capture_intent) {

@@ -3172,7 +3172,30 @@ public class DrawPreview {
             if( gyroSensor.isRecording() ) {
                 MainActivity.SystemOrientation system_orientation = main_activity.getSystemOrientation();
                 boolean system_orientation_portrait = system_orientation == MainActivity.SystemOrientation.PORTRAIT;
+                // [REALCAMMI FORK 2026-10-11] Photo Sphere: keep the centre reticle on screen at all times, and find out
+                // whether any point is near; if none is, the nearest one is still shown (pinned to the screen edge) so
+                // the user always knows which way to turn
+                boolean photo_sphere = main_activity.getApplicationInterface().isPanoramaSphere();
+                int nearest_marker = -1;
+                boolean any_marker_near = false;
+                if( photo_sphere ) {
+                    p.setColor(Color.WHITE);
+                    drawGyroSpot(canvas, 0.0f, 0.0f, -1.0f, 0.0f, 48, true);
+                    float best_depth = -2.0f;
+                    for(int gi=0;gi<gyro_directions.size();gi++) {
+                        gyroSensor.getRelativeInverseVector(transformed_gyro_direction, gyro_directions.get(gi));
+                        float d = - transformed_gyro_direction[2];
+                        if( d > best_depth ) {
+                            best_depth = d;
+                            nearest_marker = gi;
+                        }
+                        if( d >= 0.34f )
+                            any_marker_near = true;
+                    }
+                }
+                int marker_index = -1;
                 for(float [] gyro_direction : gyro_directions) {
+                    marker_index++;
                     gyroSensor.getRelativeInverseVector(transformed_gyro_direction, gyro_direction);
                     gyroSensor.getRelativeInverseVector(transformed_gyro_direction_up, gyro_direction_up);
                     // note that although X of gyro_direction represents left to right on the device, because we're in landscape mode,
@@ -3185,6 +3208,31 @@ public class DrawPreview {
                     else {
                         angle_x = - (float)Math.asin(transformed_gyro_direction[1]);
                         angle_y = - (float)Math.asin(transformed_gyro_direction[0]);
+                    }
+                    if( photo_sphere ) {
+                        // [REALCAMMI FORK 2026-10-11] Photo Sphere shows every point still to be shot, but only those near
+                        // where the camera points (within ~70 degrees; the camera looks along -z in the device frame, so
+                        // "depth" is how far in front of it the point is), like Google's dots. They are projected in
+                        // perspective (tan of the angle = x / depth), which the plain asin() angles used for the strip
+                        // aren't - those drift for points that are both off to the side and up or down.
+                        float depth = - transformed_gyro_direction[2];
+                        if( depth < 0.34f ) {
+                            // far away or behind the camera: only the nearest point is shown, and only if no point is
+                            // near; a tiny positive depth sends it to the screen edge in the right direction
+                            if( any_marker_near || marker_index != nearest_marker )
+                                continue;
+                            depth = Math.max(depth, 0.02f);
+                        }
+                        float sa = transformed_gyro_direction[0];
+                        float sb = transformed_gyro_direction[1];
+                        if( system_orientation_portrait ) {
+                            angle_x = (float)Math.atan2(sa, depth);
+                            angle_y = - (float)Math.atan2(sb, depth);
+                        }
+                        else {
+                            angle_x = - (float)Math.atan2(sb, depth);
+                            angle_y = - (float)Math.atan2(sa, depth);
+                        }
                     }
                     if( Math.abs(angle_x) < 0.5f*Math.PI && Math.abs(angle_y) < 0.5f*Math.PI ) {
                         updateCachedViewAngles(time_ms); // ensure view_angle_x_preview, view_angle_y_preview are computed and up to date
@@ -3205,6 +3253,16 @@ public class DrawPreview {
                         angle_scale_y *= preview.getZoomRatio();
                         float distance_x = angle_scale_x * (float) Math.tan(angle_x); // angle_scale is already in pixels rather than dps
                         float distance_y = angle_scale_y * (float) Math.tan(angle_y); // angle_scale is already in pixels rather than dps
+                        if( main_activity.getApplicationInterface().isPanoramaSphere() ) {
+                            // [REALCAMMI FORK 2026-10-11] Photo Sphere: the next target is often further away than the
+                            // screen's field of view, so pin the marker to the edge of the screen (instead of drawing
+                            // it off-screen where it can't be seen) to show which way to turn.
+                            float margin = 56.0f * scale_dp;
+                            float max_x = 0.5f * canvas.getWidth() - margin;
+                            float max_y = 0.5f * canvas.getHeight() - margin;
+                            distance_x = Math.max(-max_x, Math.min(max_x, distance_x));
+                            distance_y = Math.max(-max_y, Math.min(max_y, distance_y));
+                        }
                         p.setColor(Color.WHITE);
                         drawGyroSpot(canvas, 0.0f, 0.0f, -1.0f, 0.0f, 48, true); // draw spot for the centre of the screen, to help the user orient the device
                         p.setColor(Color.BLUE);

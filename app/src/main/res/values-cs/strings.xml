@@ -552,6 +552,8 @@
     <string name="preference_background_photo_saving_summary">Ukládá fotografie ve vlákně na pozadí pro rychlejší provoz.</string>
     <string name="preference_best_shot">Nejlepší Záběr</string>
     <string name="preference_best_shot_summary">Při každém stisknutí závěrky pořídí 3 snímky a ponechá nejostřejší. Užitečné pro pohybující se objekty nebo slabé osvětlení. Mírně prodlužuje čas záznamu. Zatím není ověřeno na reálném hardwaru.</string>
+    <string name="preference_object_tracking">Zaostření se sledováním objektu</string>
+    <string name="preference_object_tracking_summary">Udržuje zaostření na vybraném objektu, když se pohybuje. Pouze zadní fotoaparát. Zatím neověřeno na skutečném zařízení.</string>
     <string name="preference_burst_interval_0_5s">0,5s</string>
     <string name="preference_calibrate_level">Kalibrovat úhel vodováhy</string>
     <string name="preference_calibrate_level_calibrate">Kalibrovat</string>
@@ -755,6 +757,8 @@
     <string name="preference_opencv_sharpen_summary">Po zachycení zvyšuje ostrost fotografií pomocí masky doostření. Vylepšuje detaily bez barevných lemů.</string>
     <string name="preference_panorama_crop">Automatické oříznutí panoramatu</string>
     <string name="preference_panorama_crop_summary">Oříznou zvlněné okraje panoramatických fotografií.\n%s</string>
+    <string name="preference_panorama_sphere">Photo Sphere (360°)</string>
+    <string name="preference_panorama_sphere_summary">Panorama zachytí celou kouli 360° místo pásu: začněte vodorovně a následujte značku dokola, nahoru a dolů. Držte telefon svisle. Experimentální.</string>
     <string name="preference_panorama_save">Původní snímky panoramatu</string>
     <string name="preference_panorama_save_all">Uložit původní snímky</string>
     <string name="preference_panorama_save_all_plus_debug">Uložit původní snímky a ladicí XML</string>
